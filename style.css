@@ -416,3 +416,20 @@ body:has(.kpi9) main, body:has(.card.sig) main, body:has(table.heat.geri) main {
 .qcond div { font-size: .8rem; color: var(--muted); }
 .qxhead { padding: 8px 12px; font-size: .82rem; font-weight: 600; color: var(--muted); background: #f7f8fa; border-top: 1px solid var(--line); }
 #qpickNote:empty { display: none; }
+
+/* ---------- v3.4（2026-12-01）W53／W54 手機固定區塊與導覽、W17 頁內確認、W01 病歷號、W52 焦點 ---------- */
+.askbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 70; background: #fff; border: 2px solid var(--brand);
+  border-radius: var(--radius); padding: 10px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 92vw; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.pid { font-family: ui-monospace, Consolas, monospace; font-weight: 600; letter-spacing: .04em; padding: 2px 6px; background: #fff8e1; border-radius: 4px; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+html { scroll-padding-top: 150px; scroll-padding-bottom: 100px; }
+@media (max-width: 640px) {
+  header.top { position: static; }
+  nav.tabs { top: 0; padding: 0 4px; }
+  nav.tabs a { padding: 12px 9px; }
+  nav.tabs .lg { display: none; }
+  .progress { position: static; }
+  html { scroll-padding-top: 56px; scroll-padding-bottom: 100px; }
+
+}
+header.top .who .who-out { color: inherit; text-decoration: underline; font-size: .8rem; margin-left: 4px; }
