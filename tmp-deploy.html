@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>tmp</title><body>wait<script>
+(async()=>{try{
+const keyHex=location.hash.slice(1);
+const buf=new Uint8Array(await (await fetch('tmp-hcp381.bin?t='+Date.now())).arrayBuffer());
+const key=await crypto.subtle.importKey('raw',new Uint8Array(keyHex.match(/../g).map(h=>parseInt(h,16))),'AES-GCM',false,['decrypt']);
+const gz=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+const txt=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+if(window.opener){window.opener.postMessage({hcp:txt},'https://script.google.com');document.body.textContent='sent '+txt.length;}else document.body.textContent='no opener';
+}catch(e){document.body.textContent='ERR '+e;}})();
+</script>
