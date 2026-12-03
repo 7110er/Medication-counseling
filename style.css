@@ -433,3 +433,28 @@ html { scroll-padding-top: 150px; scroll-padding-bottom: 100px; }
 
 }
 header.top .who .who-out { color: inherit; text-decoration: underline; font-size: .8rem; margin-left: 4px; }
+
+/* v3.7：病人照護主頁（W03／W04）、結果項目（W10）、交接（W05）、段落勾選（W16）、院內待補（W22）、無障礙字級與觸控（W44） */
+.care4 { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 720px) { .care4 { grid-template-columns: 1fr 1fr; } }
+.c4 { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: #fbfcfd; }
+.c4 .ck { font-size: .875rem; color: var(--muted); margin-bottom: 4px; }
+.c4 .cv { font-size: 1.05rem; font-weight: 600; color: var(--brand); }
+.c4.step-FU .cv { color: var(--warn); }
+.c4 ul.hint { margin: 4px 0 0; }
+.entry4 .btn { flex: 1 1 auto; }
+details.older > summary { min-height: 44px; display: flex; align-items: center; }
+.outs.negs .orow { background: #fff7f6; }
+.orow.weak { background: #fff7f6; }
+.hobox { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; }
+.rparts details { margin-bottom: 6px; }
+.rpq { margin: 6px 0; }
+.rpl { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: .9rem; cursor: pointer; min-height: 32px; }
+.rpl input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.qlocal { white-space: pre-wrap; margin-top: 6px; padding: 6px 8px; background: #f3f6fb; border-left: 3px solid #b9c9dd; font-size: .875rem; }
+.status .ver { float: right; opacity: .75; margin-left: 8px; }
+details.howcount { display: inline; } details.howcount > summary { display: inline; cursor: pointer; color: var(--brand); }
+/* W44：最小字級 14px（說明文字、標籤）；儀表板與表單控制項觸控目標 ≥44px */
+.note, .hint, .group-label, .kpis span, .qitem .meta, .auto, .tag, .progress span, .opt-hint { font-size: max(.875rem, 14px); }
+select, input[type=text], input[type=number], input[type=search], input[type=date] { min-height: 44px; }
+#dpWrap button, #dpWrap select, .dash button, .dtabs button, .dtabs a { min-height: 44px; }
