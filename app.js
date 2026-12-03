@@ -215,6 +215,7 @@
     // v2.5 U12：有未送出的草稿時，「新增紀錄」分頁顯示提示點
     var ra = $('nav.tabs a[data-v=record]');
     if (ra) { ra.classList.toggle('draft', !!(draftNode && S.dirty) && v !== 'record'); ra.title = ra.classList.contains('draft') ? '有未送出的紀錄草稿' : ''; }
+    document.body.classList.remove('dash-wide');
     var view = $('#view');
     if (draftNode && draftNode.parentNode) view.removeChild(draftNode);
     view.innerHTML = '';
@@ -2721,7 +2722,315 @@
       '<div class="card"><h2>年齡層 × 長期用藥品項數：用藥問題發現率</h2><div class="note">格內＝發現問題或不當用藥行為之人次比率；色越深越高；分母不足 ' + (S.boot.settings.minN || 10) + ' 顯示 n。用於辨識多重用藥者是否需要更多溝通時間。</div>' + heat + '</div>' +
       '<div class="card"><h2>高齡者不當用藥行為類型</h2>' + (beh.length ? '<div class="ladder">' + beh.map(function (x) { return '<div class="lstep"><span class="lname">' + esc(x.name) + '</span><span class="lbar"><span style="width:' + Math.round(x.n / top * 100) + '%"></span></span><span class="lval">' + x.n + ' 件</span></div>'; }).join('') + '</div>' : '<div class="empty">尚無紀錄</div>') + '<div class="note">監測用，不作績效。</div></div>';
   }
+  /* ================= v3.9.0 成效儀表板（月監測／季檢討／分組比較／填寫完整度／明細） =================
+   * 一次取回「儀表板_監測月報」長表，切換分頁、月份、維度不重抓（D07）。
+   * 舊系統月份（< SPC階段切分月）不進月監測比較與季檢討（D04）；n < 門檻只顯示 n（D05）。
+   * 監測前 3 個月不設目標、不亮燈：箭頭只表方向，不著色（裁決 1）。病房、科別依名稱排序，不排名（D15）。 */
+  var M39 = { DIMS: [['PACK', '疾病面向'], ['WARD', '病房'], ['DEPT', '科別'], ['SRC', '病人來源']] };
+  function m39Index(d) {
+    var I = {}, months = {}, keys = { PACK: {}, WARD: {}, DEPT: {}, SRC: {}, PERSON: {} };
+    d.rows.forEach(function (r) {
+      I[r[0] + '|' + r[1] + '|' + r[2] + '|' + r[3]] = [r[4], r[5], r[6]];
+      if (r[1] === 'ALL' && r[3] === 'N1') months[r[0]] = 1;
+      if (keys[r[1]] && r[3] === 'N1') keys[r[1]][r[2]] = (keys[r[1]][r[2]] || 0) + r[4];
+    });
+    var met = {}; d.metrics.forEach(function (m) { met[m[0]] = { code: m[0], name: m[1], grp: m[2], dir: m[3], type: m[4] }; });
+    d.fields.forEach(function (f) { met[f[0]] = { code: f[0], name: f[1], grp: '填寫完整度', dir: 'up', type: 'rate', cond: f[2] }; });
+    return { I: I, months: Object.keys(months).sort(), keys: keys, met: met };
+  }
+  /** 取值：多月合計 */
+  function m39Get(X, ym, dim, key, code) {
+    var ms = Array.isArray(ym) ? ym : [ym], n = 0, dd = 0, na = 0;
+    ms.forEach(function (m) { var v = X.I[m + '|' + dim + '|' + key + '|' + code]; if (v) { n += v[0]; dd += v[1]; na += v[2]; } });
+    return { n: n, d: dd, na: na };
+  }
+  function m39Val(m, v, minN) {
+    if (m.type === 'count') return { ok: true, v: v.n, txt: String(v.n) };
+    if (!v.d) return { ok: false, v: null, txt: '—' };
+    if (v.d < minN) return { ok: false, v: null, txt: 'n=' + v.d };
+    var p = v.n / v.d * 100;
+    return { ok: true, v: p, txt: (Math.round(p * 10) / 10) + '%' };
+  }
+  function m39Delta(m, a, b) {
+    if (!a.ok || !b.ok) return '';
+    var dlt = a.v - b.v, u = m.type === 'count' ? '' : ' 個百分點';
+    if (Math.abs(dlt) < (m.type === 'count' ? 0.5 : 0.05)) return '<span class="d39">持平</span>';
+    var s = (dlt > 0 ? '▲ ' : '▼ ') + (Math.round(Math.abs(dlt) * 10) / 10) + u;
+    return '<span class="d39">' + s + '</span>';
+  }
+  function m39Quarter(ym) { return ym.slice(0, 4) + '-Q' + (Math.floor((+ym.slice(5, 7) - 1) / 3) + 1); }
+  function m39QMonths(q) { var y = q.slice(0, 4), k = +q.slice(6); return [1, 2, 3].map(function (i) { var m = (k - 1) * 3 + i; return y + '-' + (m < 10 ? '0' : '') + m; }); }
+  function m39QShift(q, n) { var y = +q.slice(0, 4), k = +q.slice(6) - 1 + n; y += Math.floor(k / 4); k = ((k % 4) + 4) % 4; return y + '-Q' + (k + 1); }
+  function m39Name(D, dim, key) {
+    if (dim === 'PACK') return D.packNames[key] || packName(key) || key;
+    if (dim === 'SRC') return SRC_TXT[key] || key;
+    if (dim === 'PERSON') return D.names[key] || key;
+    return key;
+  }
+  function m39Sort(D, dim, keys) {
+    return keys.slice().sort(function (a, b) { return m39Name(D, dim, a).localeCompare(m39Name(D, dim, b), 'zh-Hant', { numeric: true }); });
+  }
+  /** 迷你折線（只畫可比較月份；缺值斷線） */
+  function m39Spark(vals, w, h) {
+    w = w || 120; h = h || 28;
+    var ok = vals.filter(function (v) { return v !== null; });
+    if (ok.length < 2) return '<svg class="spark" width="' + w + '" height="' + h + '" aria-hidden="true"></svg>';
+    var lo = Math.min.apply(null, ok), hi = Math.max.apply(null, ok); if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    var x = function (i) { return 3 + i * (w - 6) / Math.max(vals.length - 1, 1); }, y = function (v) { return h - 3 - (v - lo) / (hi - lo) * (h - 6); };
+    var p = '', last = null;
+    vals.forEach(function (v, i) { if (v === null) { last = null; return; } p += (last === null ? 'M' : 'L') + x(i).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; last = i; });
+    var li = -1; vals.forEach(function (v, i) { if (v !== null) li = i; });
+    return '<svg class="spark" width="' + w + '" height="' + h + '" aria-hidden="true"><path class="sp-line" d="' + p + '"/>' +
+      '<circle class="sp-dot" r="2.6" cx="' + x(li).toFixed(1) + '" cy="' + y(vals[li]).toFixed(1) + '"/></svg>';
+  }
+  /** 熱圖儲存格：單一色相依比例深淺；樣本不足以虛線框只示 n */
+  function m39Cell(m, v, minN, attrs) {
+    var r = m39Val(m, v, minN), a = attrs || '';
+    if (!v.d && m.type !== 'count') return '<td class="h39 na"' + a + '>—</td>';
+    if (!r.ok) return '<td class="h39 small"' + a + ' title="樣本不足，暫不計算比率">' + esc(r.txt) + '</td>';
+    var al = m.type === 'count' ? 0.12 : Math.max(0.06, Math.min(0.85, r.v / 100 * 0.85));
+    var dark = al > 0.5;
+    return '<td class="h39' + (dark ? ' dk' : '') + '"' + a + ' style="background:rgba(47,93,124,' + al.toFixed(2) + ')" title="' + esc(v.n + '／' + v.d + (v.na ? '；未評估 ' + v.na : '')) + '">' + esc(r.txt) + '</td>';
+  }
+  /** 小倍數折線：組別（實線）對整體（虛線） */
+  function m39Multi(months, vals, base, title, sub) {
+    var w = 220, h = 92, padL = 30, padB = 16, padT = 6;
+    var all = vals.concat(base).filter(function (v) { return v !== null; });
+    var x = function (i) { return padL + i * (w - padL - 6) / Math.max(months.length - 1, 1); }, y = function (v) { return padT + (100 - v) / 100 * (h - padT - padB); };
+    var path = function (arr) { var p = '', on = false; arr.forEach(function (v, i) { if (v === null) { on = false; return; } p += (on ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; on = true; }); return p; };
+    var dots = vals.map(function (v, i) { return v === null ? '' : '<circle r="2.2" cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '"/>'; }).join('');
+    return '<figure class="sm39"><figcaption><b>' + esc(title) + '</b><span>' + esc(sub || '') + '</span></figcaption><svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(title) + '">' +
+      [0, 50, 100].map(function (g) { return '<line class="g" x1="' + padL + '" x2="' + (w - 6) + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text class="t" x="' + (padL - 4) + '" y="' + (y(g) + 3) + '">' + g + '</text>'; }).join('') +
+      '<text class="t" x="' + padL + '" y="' + (h - 3) + '" text-anchor="start">' + esc(months[0].slice(2)) + '</text><text class="t" x="' + (w - 6) + '" y="' + (h - 3) + '">' + esc(months[months.length - 1].slice(2)) + '</text>' +
+      '<path class="base" d="' + path(base) + '"/><path class="ln" d="' + path(vals) + '"/><g class="dt">' + dots + '</g>' + (all.length ? '' : '<text class="t" x="' + (w / 2) + '" y="' + (h / 2) + '" text-anchor="middle">樣本不足</text>') + '</svg></figure>';
+  }
+  /** 斜率圖：前期 → 本期，依名稱排序之標籤置右 */
+  function m39Slope(items, labA, labB) {
+    var ok = items.filter(function (it) { return it.a !== null && it.b !== null; });
+    if (!ok.length) return '<div class="empty">兩期皆達樣本門檻之組別不足，無法繪製斜率圖。</div>';
+    var h = Math.max(180, ok.length * 18 + 40), w = 560, xa = 150, xb = 330, y = function (v) { return 20 + (100 - v) / 100 * (h - 40); };
+    var lines = ok.map(function (it) {
+      var up = it.b - it.a;
+      return '<g><line x1="' + xa + '" x2="' + xb + '" y1="' + y(it.a).toFixed(1) + '" y2="' + y(it.b).toFixed(1) + '" class="' + (Math.abs(up) < 0.05 ? 'fl' : '') + '"/>' +
+        '<circle r="3" cx="' + xa + '" cy="' + y(it.a).toFixed(1) + '"/><circle r="3" cx="' + xb + '" cy="' + y(it.b).toFixed(1) + '"/>' +
+        '<text x="' + (xb + 8) + '" y="' + (y(it.b) + 4).toFixed(1) + '">' + esc(it.name + ' ' + Math.round(it.b) + '%（' + (up >= 0 ? '+' : '') + (Math.round(up * 10) / 10) + '）') + '</text>' +
+        '<text class="l" x="' + (xa - 8) + '" y="' + (y(it.a) + 4).toFixed(1) + '">' + Math.round(it.a) + '%</text></g>';
+    }).join('');
+    return '<svg class="slope39" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="前後期比較斜率圖"><text class="hd" x="' + xa + '" y="12" text-anchor="middle">' + esc(labA) + '</text><text class="hd" x="' + xb + '" y="12" text-anchor="middle">' + esc(labB) + '</text>' + lines + '</svg>';
+  }
+
   function viewDashboard(view) {
+    var on = S.boot.v39 && S.boot.v39.on, U = S.boot.user || {};
+    if (!on || U.learner === 'UGY') return viewDashboardLegacy(view);
+    document.body.classList.add('dash-wide');
+    var T = [['MON', '月監測'], ['QTR', '季檢討'], ['GRP', '分組比較'], ['CMP', '填寫完整度'], ['DETAIL', '明細（舊版）']];
+    var V = S.d39 && T.some(function (t) { return t[0] === S.d39; }) ? S.d39 : 'MON';
+    view.innerHTML = '<div class="card no-print d39top"><h2>成效儀表板</h2><div class="seg" role="tablist" aria-label="儀表板分頁">' +
+      T.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (V === x[0]) + '" data-d39="' + x[0] + '" class="' + (V === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') +
+      '</div><div class="note" id="d39foot" role="status" aria-live="polite"></div></div><div id="d39body"><div class="empty">載入中…</div></div>';
+    $$('[data-d39]', view).forEach(function (b) { b.addEventListener('click', function () {
+      S.d39 = b.getAttribute('data-d39');
+      if (S.d39 === 'DETAIL' || V === 'DETAIL') { S.gen++; return viewDashboard(view); }
+      V = S.d39; $$('[data-d39]', view).forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); paint();
+    }); });
+    if (V === 'DETAIL') { var sub = $('#d39body'); sub.innerHTML = ''; $('#d39foot').textContent = '舊版明細：原九個分頁保留於此，供逐筆或特定面向深入檢視。'; return viewDashboardLegacy(sub); }
+    var fresh = S.mon && Date.now() - S.mon.at < 10 * 60 * 1000;
+    (fresh ? Promise.resolve(S.mon.d) : vapi('dashMon', {})).then(function (d) {
+      if (!d.ready) { $('#d39body').innerHTML = '<div class="msg warn">監測月報尚未建立（管理者執行 migrateV39 後產生）。請改用「明細（舊版）」。</div>'; return; }
+      if (!fresh) S.mon = { at: Date.now(), d: d, X: m39Index(d) };
+      paint();
+    }).catch(function (e) { $('#d39body').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+
+    function paint() {
+      if (!S.mon) return;
+      var D = S.mon.d, X = S.mon.X, body = $('#d39body');
+      var nowYm = today().slice(0, 7), lastFull = ymShift(nowYm, -1);
+      var comp = X.months.filter(function (m) { return m >= D.cut; });
+      $('#d39foot').innerHTML = '資料更新至 ' + esc(D.lastRun || '尚未彙總') + '｜已排除測試病歷號｜' + esc(D.cut) + ' 前為舊系統月份，可在全期檢視，不進月比較與季檢討｜n 未達 ' + D.minN + ' 只顯示 n｜監測初期不設目標、不亮燈，箭頭只表示方向。';
+      if (V === 'MON') return paintMon(D, X, body, comp, nowYm, lastFull);
+      if (V === 'QTR') return paintQtr(D, X, body, comp, nowYm);
+      if (V === 'GRP') return paintGrp(D, X, body, comp);
+      if (V === 'CMP') return paintCmp(D, X, body, comp);
+    }
+
+    /* ---------- 月監測（D01、D03、D05、D09、D11） ---------- */
+    function paintMon(D, X, body, comp, nowYm, lastFull) {
+      var all = X.months; if (!all.length) { body.innerHTML = '<div class="empty">尚無資料</div>'; return; }
+      var ym = S.d39Ym && all.indexOf(S.d39Ym) >= 0 ? S.d39Ym : (all.indexOf(lastFull) >= 0 ? lastFull : all[all.length - 1]);
+      var i = all.indexOf(ym), legacy = ym < D.cut, prev = all[i - 1], prevOk = prev && prev >= D.cut && !legacy;
+      var trend = comp.filter(function (m) { return m <= ym; }).slice(-12);
+      var grp = {}, order = [];
+      D.metrics.forEach(function (m) { if (!grp[m[2]]) { grp[m[2]] = []; order.push(m[2]); } grp[m[2]].push(X.met[m[0]]); });
+      var head = '<div class="card"><div class="mnav"><button type="button" class="btn small ghost" id="mPrev"' + (i <= 0 ? ' disabled' : '') + ' aria-label="上個月">◀</button>' +
+        '<b class="mym">' + esc(ym) + (ym === nowYm ? '（本月進行中）' : '') + '</b><button type="button" class="btn small ghost" id="mNext"' + (i >= all.length - 1 ? ' disabled' : '') + ' aria-label="下個月">▶</button>' +
+        '<span class="note">與' + (prevOk ? ' ' + esc(prev) + ' 比較' : '前月不比較（舊系統月份或無資料）') + '；趨勢線為 ' + esc(trend[0] || '—') + ' 起可比較月份</span>' +
+        '<button type="button" class="btn small ghost no-print" id="mPrint">列印／存 PDF</button></div>' +
+        (legacy ? '<div class="msg warn">此為舊系統月份：資料欄位不完整，僅供參考，不與新版月份比較。</div>' : '') + '</div>';
+      var cards = order.map(function (g) {
+        return '<section class="card mg39"><h3>' + esc(g) + '</h3><div class="mrows">' + grp[g].map(function (m) {
+          var v = m39Get(X, ym, 'ALL', 'ALL', m.code), r = m39Val(m, v, D.minN);
+          var pv = prevOk ? m39Val(m, m39Get(X, prev, 'ALL', 'ALL', m.code), D.minN) : { ok: false };
+          var sp = trend.map(function (t) { var q = m39Val(m, m39Get(X, t, 'ALL', 'ALL', m.code), D.minN); return q.ok ? q.v : null; });
+          var sub = m.type === 'count' ? '' : (v.d ? v.n + '／' + v.d + (v.na ? '｜未評估 ' + v.na : '') : '本月無適用紀錄');
+          return '<div class="mrow" data-code="' + m.code + '"><div class="mn">' + esc(m.name) + '</div><div class="mv">' + esc(r.txt) + '</div><div class="ms">' + esc(sub) + '</div>' +
+            '<div class="md">' + m39Delta(m, r, pv) + '</div><div class="mk">' + m39Spark(sp) + '</div></div>';
+        }).join('') + '</div></section>';
+      }).join('');
+      var cutYm = (D.switchDate || '').slice(0, 7);
+      var kb = D.kanban.filter(function (k) { return k.ym === ym; });
+      var kbH = '<section class="card"><h3>本月訊號（改善看板）</h3>' + (kb.length ? '<table class="t39"><thead><tr><th>面向</th><th>指標</th><th>訊號</th><th>判讀</th><th>狀態</th><th>負責人</th></tr></thead><tbody>' +
+        kb.map(function (k) { return '<tr><td>' + esc(m39Name(D, 'PACK', k.pk)) + '</td><td>' + esc(k.name) + (cutYm && k.ym < cutYm ? ' <span class="tag">切換前</span>' : '') + '</td><td>' + esc(k.sig) + '</td><td>' + esc(k.read) + '</td><td>' + esc(k.status) + '</td><td>' + esc(k.owner || '（未指派）') + '</td></tr>'; }).join('') +
+        '</tbody></table>' : '<div class="note">本月無 SPC 訊號。</div>') + '</section>';
+      var q1 = m39Get(X, ym, 'ALL', 'ALL', 'Q1').n;
+      var dq = q1 ? '<div class="msg warn">本月有 ' + q1 + ' 個「單人單日 ≥40 筆」人日，可能為批次補登；趨勢判讀前請先至「填寫完整度」確認。</div>' : '';
+      body.innerHTML = head + dq + cards + kbH;
+      var go = function (m) { S.d39Ym = m; paint(); };
+      $('#mPrev').addEventListener('click', function () { if (i > 0) go(all[i - 1]); });
+      $('#mNext').addEventListener('click', function () { if (i < all.length - 1) go(all[i + 1]); });
+      $('#mPrint').addEventListener('click', printNow);
+      $$('.mrow', body).forEach(function (r) { r.addEventListener('click', function () { S.d39 = 'GRP'; S.d39Met = r.getAttribute('data-code'); viewDashboard(view); }); r.title = '點選看分組比較'; });
+    }
+
+    /* ---------- 季檢討（D02、D10） ---------- */
+    function paintQtr(D, X, body, comp, nowYm) {
+      var curQ = m39Quarter(nowYm), qs = {};
+      comp.forEach(function (m) { qs[m39Quarter(m)] = 1; });
+      var qList = Object.keys(qs).sort();
+      if (!qList.length) { body.innerHTML = '<div class="empty">' + esc(D.cut) + ' 起尚無資料，季檢討自第一個新版季度開始。</div>'; return; }
+      var defQ = qList.filter(function (q) { return q < curQ; }).pop() || qList[qList.length - 1];
+      var q = S.d39Q && qList.indexOf(S.d39Q) >= 0 ? S.d39Q : defQ;
+      var inQ = function (qq) { return m39QMonths(qq).filter(function (m) { return m >= D.cut && X.months.indexOf(m) >= 0; }); };
+      var mA = inQ(q), pq = m39QShift(q, -1), yq = m39QShift(q, -4), mB = inQ(pq), mC = inQ(yq);
+      var rows = D.metrics.filter(function (m) { return m[0] !== 'Q1'; }).map(function (mm) {
+        var m = X.met[mm[0]], a = m39Val(m, m39Get(X, mA, 'ALL', 'ALL', m.code), D.minN), b = mB.length ? m39Val(m, m39Get(X, mB, 'ALL', 'ALL', m.code), D.minN) : { ok: false, txt: '—' },
+          c = mC.length ? m39Val(m, m39Get(X, mC, 'ALL', 'ALL', m.code), D.minN) : { ok: false, txt: '—' };
+        var read = !a.ok ? '樣本不足或無資料' : !b.ok ? '上季無可比資料' : (function () {
+          var dl = a.v - b.v; if (m.type === 'count') return '較上季' + (dl > 0 ? '增加 ' : dl < 0 ? '減少 ' : '持平') + (dl ? Math.abs(dl) : '');
+          return Math.abs(dl) < 0.05 ? '與上季持平' : '較上季' + (dl > 0 ? '上升 ' : '下降 ') + (Math.round(Math.abs(dl) * 10) / 10) + ' 個百分點';
+        })();
+        return { m: m, a: a, b: b, c: c, read: read, grp: mm[2] };
+      });
+      var revs = D.reviews.filter(function (r) { return r.q === q; }), carry = D.reviews.filter(function (r) { return r.q < q && r.status !== '已完成'; });
+      var revOf = function (code) { return revs.filter(function (r) { return r.code === code; })[0]; };
+      var tb = '<table class="t39 qt"><thead><tr><th>評鑑面向</th><th>指標</th><th>' + esc(q) + '</th><th>上季 ' + esc(pq) + '</th><th>去年同季 ' + esc(yq) + '</th><th>自動判讀</th><th>檢討紀錄</th></tr></thead><tbody>' +
+        rows.map(function (x) { var rv = revOf(x.m.code);
+          return '<tr><td class="g">' + esc(x.grp) + '</td><td>' + esc(x.m.name) + '</td><td class="num">' + esc(x.a.txt) + '</td><td class="num">' + esc(x.b.txt) + '</td><td class="num">' + esc(x.c.txt) + '</td><td>' + esc(x.read) + '</td><td>' +
+            (rv ? '<span class="tag">' + esc(rv.status) + '</span> ' + esc((rv.concl || rv.act).slice(0, 40)) : '') + (D.canReview ? ' <button type="button" class="btn small ghost" data-rv="' + x.m.code + '">' + (rv ? '修改' : '填寫') + '</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+      var overall = revOf('');
+      var qsel = '<select id="qSel" aria-label="季別">' + qList.map(function (x) { return '<option' + (x === q ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>';
+      body.innerHTML = '<div class="card"><div class="mnav"><label class="f" for="qSel" style="margin:0">季別（曆季）</label>' + qsel +
+        '<span class="note">本季納入 ' + mA.length + ' 個月' + (mA.length < 3 ? '（' + (q === curQ ? '本季進行中' : '含舊系統或無資料月份') + '）' : '') + '；上季 ' + mB.length + ' 個月；去年同季 ' + mC.length + ' 個月</span>' +
+        '<button type="button" class="btn small ghost no-print" id="qPrint">列印／存 PDF（A4）</button></div></div>' +
+        (carry.length ? '<div class="card"><h3>前季延續項目（未完成）</h3><table class="t39"><thead><tr><th>季別</th><th>指標</th><th>改善措施</th><th>負責人</th><th>期限</th><th>狀態</th></tr></thead><tbody>' +
+          carry.map(function (r) { return '<tr><td>' + esc(r.q) + '</td><td>' + esc(r.code ? (X.met[r.code] ? X.met[r.code].name : r.code) : '整體') + '</td><td>' + esc(r.act) + '</td><td>' + esc(r.owner) + '</td><td>' + esc(r.due) + '</td><td>' + esc(r.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+        '<div class="card"><h3>指標彙整</h3>' + tb + '<p class="note">自動判讀只描述變化方向與幅度，不判定好壞；臨床意義與原因由檢討會議填寫。</p></div>' +
+        '<div class="card"><h3>整體檢討結論</h3>' + (overall ? '<p>' + esc(overall.concl) + '</p><p class="note">措施：' + esc(overall.act || '—') + '｜負責人：' + esc(overall.owner || '—') + '｜期限：' + esc(overall.due || '—') + '｜' + esc(overall.status) + '｜' + esc(overall.by) + ' ' + esc(overall.at.slice(0, 10)) + '</p>' : '<p class="note">尚未填寫。</p>') +
+        (D.canReview ? '<button type="button" class="btn small" data-rv="">' + (overall ? '修改' : '填寫') + '整體結論</button>' : '') + '</div><div id="rvBox"></div>';
+      $('#qSel').addEventListener('change', function () { S.d39Q = this.value; paint(); });
+      $('#qPrint').addEventListener('click', printNow);
+      $$('[data-rv]', body).forEach(function (b) { b.addEventListener('click', function () { form(b.getAttribute('data-rv')); }); });
+      function form(code) {
+        var rv = revOf(code) || {}, nm = code ? X.met[code].name : '整體';
+        var box = $('#rvBox');
+        box.innerHTML = '<div class="card"><h3>' + esc(q + '｜' + nm) + '</h3><label class="f" for="rvC">檢討結論</label><textarea id="rvC" maxlength="1000">' + esc(rv.concl || '') + '</textarea>' +
+          '<label class="f" for="rvA">改善措施</label><textarea id="rvA" maxlength="1000">' + esc(rv.act || '') + '</textarea><div class="row three">' +
+          '<div><label class="f" for="rvO">負責人（自行填寫）</label><input type="text" id="rvO" maxlength="40" value="' + esc(rv.owner || '') + '"></div>' +
+          '<div><label class="f" for="rvD">期限</label><input type="text" id="rvD" placeholder="yyyy-mm-dd" value="' + esc(rv.due || '') + '"></div>' +
+          '<div><label class="f" for="rvS">狀態</label><select id="rvS">' + ['進行中', '已完成', '延續'].map(function (s) { return '<option' + (s === (rv.status || '進行中') ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div></div>' +
+          '<div class="actions-bar left"><button type="button" class="btn" id="rvSave">儲存</button><button type="button" class="btn ghost" id="rvX">取消</button></div></div>';
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('#rvX').addEventListener('click', function () { box.innerHTML = ''; });
+        $('#rvSave').addEventListener('click', function () {
+          var bt = this; bt.disabled = true;
+          api('dashReview', { q: q, code: code, concl: $('#rvC').value, act: $('#rvA').value, owner: $('#rvO').value, due: $('#rvD').value.trim(), status: $('#rvS').value }).then(function () {
+            toast('已儲存季檢討紀錄', 'ok'); S.mon = null; viewDashboard(view);
+          }).catch(function (e) { bt.disabled = false; toast(e.message, 'err'); });
+        });
+      }
+    }
+
+    /* ---------- 分組比較（D13–D15） ---------- */
+    function paintGrp(D, X, body, comp) {
+      var dim = S.d39Dim || 'PACK', code = S.d39Met && X.met[S.d39Met] && X.met[S.d39Met].type === 'rate' && S.d39Met.indexOf('C_') !== 0 ? S.d39Met : 'T1';
+      var span = S.d39Span || 6, allM = !!S.d39All;
+      var pool = allM ? X.months : comp, months = pool.slice(-span);
+      var m = X.met[code];
+      if (!months.length) { body.innerHTML = '<div class="empty">尚無可比較月份</div>'; return; }
+      var keys = m39Sort(D, dim, Object.keys(X.keys[dim]).filter(function (k) { return months.some(function (ym) { return X.I[ym + '|' + dim + '|' + k + '|N1']; }); }));
+      var opts = D.metrics.filter(function (x) { return x[4] === 'rate'; }).map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === code ? ' selected' : '') + '>' + esc(x[2].slice(0, 1) + '｜' + x[1]) + '</option>'; }).join('');
+      var ctl = '<div class="card"><div class="ctl39"><div class="seg" role="group" aria-label="比較維度">' + M39.DIMS.map(function (x) { return '<button type="button" data-dim="' + x[0] + '" class="' + (dim === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<select id="gMet" aria-label="指標">' + opts + '</select><div class="seg" role="group" aria-label="期間">' + [[6, '近 6 月'], [12, '近 12 月']].map(function (x) { return '<button type="button" data-span="' + x[0] + '" class="' + (span === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<label class="chkl"><input type="checkbox" id="gAll"' + (allM ? ' checked' : '') + '> 含舊系統月份</label></div>' +
+        (dim === 'WARD' ? '<p class="note">病房只計住院與出院前紀錄；「未填病房碼」單獨列出。依病房名稱排序，不做排名。</p>' : dim === 'DEPT' ? '<p class="note">科別依 PCNE_單位清單標準名稱歸併；未對應者見下方清單。</p>' : '') + '</div>';
+      // 熱圖
+      var hm = '<div class="card"><h3>' + esc(m.name) + '｜' + esc(M39.DIMS.filter(function (x) { return x[0] === dim; })[0][1]) + ' × 月份</h3><div class="hwrap"><table class="t39 hm"><thead><tr><th>組別</th>' + months.map(function (x) { return '<th' + (x < D.cut ? ' class="old"' : '') + '>' + esc(x.slice(2)) + '</th>'; }).join('') + '<th>期間合計</th></tr></thead><tbody>' +
+        '<tr class="tot"><th>全科</th>' + months.map(function (x) { return m39Cell(m, m39Get(X, x, 'ALL', 'ALL', code), D.minN); }).join('') + m39Cell(m, m39Get(X, months, 'ALL', 'ALL', code), D.minN) + '</tr>' +
+        keys.map(function (k) { return '<tr><th>' + esc(m39Name(D, dim, k)) + '</th>' + months.map(function (x) { return m39Cell(m, m39Get(X, x, dim, k, code), D.minN); }).join('') + m39Cell(m, m39Get(X, months, dim, k, code), D.minN) + '</tr>'; }).join('') +
+        '</tbody></table></div><p class="note">格內為比率；滑鼠停留看分子／分母。虛線格為未達 ' + D.minN + ' 筆，只顯示 n。</p></div>';
+      // 小倍數
+      var baseV = months.map(function (x) { var r = m39Val(m, m39Get(X, x, 'ALL', 'ALL', code), D.minN); return r.ok ? r.v : null; });
+      var big = keys.filter(function (k) { return m39Get(X, months, dim, k, code).d >= D.minN; }), small = keys.filter(function (k) { return big.indexOf(k) < 0; });
+      var sm = '<div class="card"><h3>各組趨勢（實線）對全科（虛線）</h3><div class="smg">' + big.map(function (k) {
+        var tot = m39Get(X, months, dim, k, code);
+        return m39Multi(months, months.map(function (x) { var r = m39Val(m, m39Get(X, x, dim, k, code), D.minN); return r.ok ? r.v : null; }), baseV, m39Name(D, dim, k), '期間 ' + tot.n + '／' + tot.d);
+      }).join('') + '</div>' + (small.length ? '<p class="note">期間合計未達 ' + D.minN + ' 筆而未繪圖：' + esc(small.map(function (k) { return m39Name(D, dim, k) + '（n=' + m39Get(X, months, dim, k, code).d + '）'; }).join('、')) + '</p>' : '') + '</div>';
+      // 斜率
+      var h = Math.max(1, Math.floor(months.length / 2)), mB = months.slice(-h), mA = months.slice(-2 * h, -h);
+      var items = keys.map(function (k) { var a = m39Val(m, m39Get(X, mA, dim, k, code), D.minN), b = m39Val(m, m39Get(X, mB, dim, k, code), D.minN); return { name: m39Name(D, dim, k), a: a.ok ? a.v : null, b: b.ok ? b.v : null }; });
+      var sl = '<div class="card"><h3>前期 → 本期</h3>' + (mA.length ? m39Slope(items, mA[0].slice(2) + '～' + mA[mA.length - 1].slice(2), mB[0].slice(2) + '～' + mB[mB.length - 1].slice(2)) : '<div class="empty">期間太短</div>') + '</div>';
+      var um = (dim === 'DEPT' || dim === 'WARD') && D.unmapped && D.unmapped !== '（無）' ? '<div class="card"><details><summary>未對應標準名稱之原始值（請於 PCNE_單位清單補標準名稱）</summary><p class="note">' + esc(D.unmapped) + '</p></details></div>' : '';
+      body.innerHTML = ctl + hm + sm + sl + um;
+      $$('[data-dim]', body).forEach(function (b) { b.addEventListener('click', function () { S.d39Dim = b.getAttribute('data-dim'); paint(); }); });
+      $$('[data-span]', body).forEach(function (b) { b.addEventListener('click', function () { S.d39Span = +b.getAttribute('data-span'); paint(); }); });
+      $('#gMet').addEventListener('change', function () { S.d39Met = this.value; paint(); });
+      $('#gAll').addEventListener('change', function () { S.d39All = this.checked; paint(); });
+    }
+
+    /* ---------- 填寫完整度（D16） ---------- */
+    function paintCmp(D, X, body, comp) {
+      var dims = [['ALL', '整體']].concat(M39.DIMS.filter(function (x) { return x[0] !== 'SRC'; })).concat(Object.keys(X.keys.PERSON).length ? [['PERSON', D.level >= 4 ? '填寫者' : '本人']] : []);
+      var dim = S.c39Dim && dims.some(function (x) { return x[0] === S.c39Dim; }) ? S.c39Dim : 'ALL';
+      var months = (S.d39All ? X.months : comp).slice(-6);
+      if (!months.length) { body.innerHTML = '<div class="empty">尚無可分析月份</div>'; return; }
+      var F = D.fields.map(function (f) { return X.met[f[0]]; });
+      var ctl = '<div class="card"><div class="ctl39"><div class="seg" role="group" aria-label="分析層級">' + dims.map(function (x) { return '<button type="button" data-cd="' + x[0] + '" class="' + (dim === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<label class="chkl"><input type="checkbox" id="cAll"' + (S.d39All ? ' checked' : '') + '> 含舊系統月份</label></div>' +
+        '<p class="note">完整度＝已填／適用筆數；只計該欄位適用之紀錄（適用條件見欄位說明）。選「未評估／不明」者算已填，另列筆數，不視為缺漏。點格子看缺漏紀錄（紀錄編號＋末四碼）。' + (dim === 'PERSON' ? '填寫者層級僅管理者與本人可見。' : '') + '</p></div>';
+      var out = ctl;
+      if (dim === 'ALL') {
+        out += '<div class="card"><h3>欄位 × 月份</h3><div class="hwrap"><table class="t39 hm"><thead><tr><th>欄位（適用）</th>' + months.map(function (x) { return '<th>' + esc(x.slice(2)) + '</th>'; }).join('') + '<th>未評估</th></tr></thead><tbody>' +
+          F.map(function (f) { var tot = m39Get(X, months, 'ALL', 'ALL', f.code);
+            return '<tr><th>' + esc(f.name) + '<small>' + esc(f.cond) + '</small></th>' + months.map(function (x) { return m39Cell(f, m39Get(X, x, 'ALL', 'ALL', f.code), D.minN, ' data-miss="' + f.code + '|' + x + '|ALL|ALL"'); }).join('') + '<td class="num">' + (tot.na || '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      } else {
+        var keys = m39Sort(D, dim, Object.keys(X.keys[dim]).filter(function (k) { return months.some(function (ym) { return X.I[ym + '|' + dim + '|' + k + '|N1']; }); }));
+        var mLast = months.slice(-3);
+        out += '<div class="card"><h3>' + esc(dims.filter(function (x) { return x[0] === dim; })[0][1]) + ' × 欄位（' + esc(mLast[0]) + '～' + esc(mLast[mLast.length - 1]) + '）</h3><div class="hwrap"><table class="t39 hm"><thead><tr><th>組別</th><th>筆數</th>' +
+          F.map(function (f) { return '<th class="vt" title="' + esc(f.cond) + '">' + esc(f.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          keys.map(function (k) { return '<tr><th>' + esc(m39Name(D, dim, k)) + '</th><td class="num">' + m39Get(X, mLast, dim, k, 'N1').n + '</td>' + F.map(function (f) {
+            return m39Cell(f, m39Get(X, mLast, dim, k, f.code), D.minN, ' data-miss="' + f.code + '|' + mLast.join(',') + '|' + dim + '|' + esc(k) + '"'); }).join('') + '</tr>'; }).join('') +
+          '</tbody></table></div><p class="note">依名稱排序，不做排名。</p></div>';
+      }
+      body.innerHTML = out + '<div id="cmBox"></div>';
+      $$('[data-cd]', body).forEach(function (b) { b.addEventListener('click', function () { S.c39Dim = b.getAttribute('data-cd'); paint(); }); });
+      $('#cAll').addEventListener('change', function () { S.d39All = this.checked; paint(); });
+      $$('[data-miss]', body).forEach(function (td) { td.classList.add('clk'); td.addEventListener('click', function () {
+        var p = td.getAttribute('data-miss').split('|'), yms = p[1].split(','), box = $('#cmBox'), f = X.met[p[0]];
+        box.innerHTML = '<div class="card"><div class="empty">查詢缺漏紀錄…</div></div>';
+        Promise.all(yms.map(function (ym) { return vapi('dashMissing', { field: p[0], ym: ym, dim: p[2], key: p[3] }); })).then(function (rs) {
+          var it = [].concat.apply([], rs.map(function (r) { return r.items; }));
+          box.innerHTML = '<div class="card"><h3>缺漏：' + esc(f.name) + '｜' + esc(p[2] === 'ALL' ? '整體' : m39Name(D, p[2], p[3])) + '｜' + esc(yms.join('、')) + '</h3>' +
+            (it.length ? '<table class="t39"><thead><tr><th>紀錄編號</th><th>時間</th><th>病歷末四碼</th><th>面向</th>' + (D.level >= 4 ? '<th>填寫者</th>' : '') + '</tr></thead><tbody>' +
+              it.map(function (x) { return '<tr><td>' + esc(x.id) + '</td><td>' + esc(x.time) + '</td><td>' + esc(x.last4) + '</td><td>' + esc(m39Name(D, 'PACK', x.pack)) + '</td>' + (D.level >= 4 ? '<td>' + esc(x.name) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="note">無缺漏紀錄' + (D.level < 4 ? '（僅顯示本人紀錄）' : '') + '。</p>') +
+            (rs.some(function (r) { return r.capped; }) ? '<p class="note">每月最多列 200 筆。</p>' : '') + '</div>';
+          box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }).catch(function (e) { box.innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+      }); });
+    }
+    function printNow() { document.body.classList.add('print-dash'); window.print(); setTimeout(function () { document.body.classList.remove('print-dash'); }, 500); }
+  }
+
+  /** v3.9：原儀表板保留為「明細（舊版）」；設定「新版儀表板」＝FALSE 時直接使用 */
+  function viewDashboardLegacy(view) {
     var nowYm = today().slice(0, 7);
     var U = S.boot.user || {}, lvN = { L1: 1, L2: 2, L3: 3, L4: 4 }[U.level] || 1;
     var tabs = U.learner === 'UGY' ? [['LRN', '學習歷程']] : [['DEPT', '科總覽'], ['PACK', '疾病面向'], ['GERI', '高齡照護'], ['ME', '本人']]
