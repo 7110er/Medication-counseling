@@ -510,3 +510,9 @@ body.dash-wide main { max-width: 1240px; }
 .slope39 circle { fill: var(--brand); } .slope39 text { font-size: 10px; fill: var(--ink); } .slope39 text.l { text-anchor: end; fill: var(--muted); }
 .slope39 .hd { font-size: 11px; fill: var(--muted); }
 @media print { body.print-dash .d39top .seg, body.print-dash #cmBox, body.print-dash #rvBox, body.print-dash [data-rv] { display: none !important; } body.print-dash main { max-width: none; } }
+/* v4.1 急症分流、面向評估、藥師查核、品項規則 */
+.v41tri{border-left:4px solid #b42318;padding:8px 10px;margin:10px 0;background:#fff6f5;border-radius:6px}
+.v41l1,.v41prob{margin:10px 0}
+.v41l0 .otext .note{display:block}
+.v41rules ul{margin:4px 0 0 18px;padding:0}
+.v41rules li{margin:2px 0}

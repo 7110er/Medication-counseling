@@ -576,13 +576,13 @@
       '<div class="card" data-sec="2"><h2>本次指導的藥品</h2>' +
       '<input type="search" name="dq" aria-label="搜尋本次指導的藥品" placeholder="輸入藥名、成分、院內藥品代碼或簡碼（至少 2 字）" autocomplete="off" spellcheck="false">' +
       '<div id="dqres" class="dqres"></div><div id="drugList" class="druglist"><div class="note">未選藥品時可直接依面向題目紀錄</div></div>' +
-      '<div id="avoidNote"></div></div>' +
+      '<div id="avoidNote"></div><div id="v41Rules"></div></div>' +
 
       '<div class="card hidden" id="devCard" data-sec="2"><h2>裝置技巧評估</h2><div class="note">逐項觀察病人（或照顧者）實際操作：做到／沒做到／未評估。標 <b class="crit">關鍵</b> 者沒做到即判未通過。</div><div id="devList"></div></div>' +
 
       '<div class="card" data-sec="2"><h2>疾病別與建議說法</h2>' +
       '<div data-field="pack"><label class="f">本次主要疾病 <span class="req">*</span></label><select name="pack">' + packOpts + '</select></div>' +
-      '<div id="packNote"></div><div id="packAlt"></div><div id="packMulti"></div>' +
+      '<div id="packNote"></div><div id="packAlt"></div><div id="packMulti"></div><div id="v41Box"></div>' +
       '<details class="sub"><summary>同時照護的其他疾病</summary><div class="chips" id="packs2"></div></details>' +
       '<div class="row two"><div><label class="f">問題分類</label><select name="cat"><option value="">全部</option></select></div>' +
       '<div class="hidden" id="stageBox"><label class="f">照護階段</label><select name="stage"><option value="">全部</option></select></div>' +
@@ -731,6 +731,7 @@
       if (n === 'coverage') e.target.dataset.touched = '1';
       if (n === 'firstTb' || n === 'tbNA' || /^tb_/.test(n || '')) { syncTb(f, true); haApply(f); }
       if (n === 'fuMode') setFuMode(f, e.target.value, true);
+      if (n === 'rf' || /^l1_/.test(n || '')) syncV41(f);
       if (/^task_/.test(n || '')) { e.target.closest('.orow') && e.target.closest('.orow').classList.remove('autoset'); autoCoverage(f); }
       if (n === 'actions' || n === 'issues' || n === 'caregiver' || n === 'source') autoCoverage(f);
       if (n && /^s\d+$/.test(n)) paintScale(n);
@@ -911,6 +912,7 @@
     });
   }
   function updateAvoid(f) {
+    renderV41Rules(f);
     var packs = [f.pack.value].concat(vals(f, 'packs2')).filter(String);
     var hits = [];
     f._drugs.forEach(function (c) {
@@ -1157,16 +1159,109 @@
     PAIN: '未使用鴉片類止痛藥者，安全五要素選不適用。首次與追蹤時在「全人評估＞關鍵數值」各填一次疼痛分數（0–10）。',
     INFECT: '範圍：門診口服抗微生物藥品與出院帶藥（不含門診靜脈抗生素）。本面向內容為草案，待感染科藥師簽核。'
   };
+  function v40() { return !!(S.boot && S.boot.v40 && S.boot.v40.on); }
+  function v41() { return !!(S.boot && S.boot.v41 && S.boot.v41.on); }
+  /** v4.1：教回要點版本——開關開啟且該面向有 TB4-* 時只用 v4，否則排除 v4 */
+  function tbList(code) {
+    var all = codes('教回要點').filter(function (c) { return c.pack === code; });
+    var v4 = all.filter(function (c) { return /^TB4-/.test(c.code); });
+    return v41() && v4.length ? v4 : all.filter(function (c) { return !/^TB4-/.test(c.code); });
+  }
+  function v41Opts(spec) { return spec.split('|').map(function (x) { var i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1)]; }); }
+  /** v4.1 C19／T1：急症分流、L1 問病人、L0 藥師查核、未解決問題 */
+  function renderV41(f) {
+    var box = $('#v41Box', f); if (!box) return;
+    var code = f.pack.value, V = S.boot.v41;
+    if (!v41() || !code) { box.innerHTML = ''; return; }
+    var keep = {}; $$('#v41Box input:checked', f).forEach(function (x) { keep[x.name + '\u0001' + x.value] = 1; });
+    var ck = function (n, v) { return !!keep[n + '\u0001' + v]; };
+    var rf = V.rf.filter(function (x) { return x[1] === 'ALL' || x[1] === code; });
+    var l1 = V.l1.filter(function (x) { return x[1] === 'ALL' || x[1] === code; });
+    var l0 = V.l0.filter(function (x) { return x[1] === code; });
+    var probs = ((f._visit && f._visit.problems) || []);
+    box.innerHTML =
+      '<div class="v41tri" data-field="triage"><label class="f">急症分流（先問，有任一項先處置）</label><div class="chips">' +
+        rf.map(function (x) { return chip('rf', x[0], x[3] + '（' + V.rfAct[x[2]] + '）', ck('rf', x[0])); }).join('') + '</div>' +
+        '<div id="v41TriMsg"></div></div>' +
+      (l1.length ? '<div class="v41l1" data-field="assess"><label class="f">面向評估（問病人）</label>' + l1.map(function (x) {
+        return '<div class="orow" role="radiogroup" aria-label="' + esc(x[2]) + '"><span class="otext">' + esc(x[2]) + '</span><span class="seg3">' +
+          v41Opts(x[3]).map(function (o) { return chip('l1_' + x[0], o[0], o[1], ck('l1_' + x[0], o[0]), 'radio'); }).join('') + '</span></div>';
+      }).join('') + '<div class="note" id="v41Gina"></div></div>' : '') +
+      (l0.length ? '<details class="sub v41l0" open data-field="l0"><summary>藥師查病歷（不問病人）</summary>' + l0.map(function (x) {
+        return '<div class="orow" role="radiogroup" aria-label="' + esc(x[2]) + '"><span class="otext">' + esc(x[2]) + ' <span class="note">' + esc(x[3]) + '</span></span><span class="seg3">' +
+          ['OK', 'GAP', 'UNK', 'NA'].map(function (v) { return chip('l0_' + x[0], v, V.l0v[v], ck('l0_' + x[0], v), 'radio'); }).join('') + '</span></div>';
+      }).join('') + '<div class="hint">選「有缺口」會建立問題並列入下次回診帶出；請依現況回饋醫師。</div></details>' : '') +
+      (probs.length ? '<div class="v41prob"><label class="f">此病人未解決的問題（' + probs.length + '）</label>' + probs.map(function (x) {
+        return '<div class="orow"><span class="otext">' + esc(x.since) + '｜' + esc(packName(x.pack) || x.pack) + '｜' + esc(x.text) + '</span><span>' +
+          '<button type="button" class="btn small ghost" data-prob="' + esc(x.id) + '" data-pst="RESOLVED">已解決</button> ' +
+          '<button type="button" class="btn small ghost" data-prob="' + esc(x.id) + '" data-pst="NOTPROB">非問題</button></span></div>';
+      }).join('') + '</div>' : '');
+    syncV41(f);
+    $$('[data-prob]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        api('problem', { id: b.getAttribute('data-prob'), status: b.getAttribute('data-pst') }).then(function () {
+          f._visit.problems = f._visit.problems.filter(function (x) { return x.id !== b.getAttribute('data-prob'); }); renderV41(f); toast('已更新問題狀態');
+        }).catch(function (er) { b.disabled = false; toast(er.message, 'err'); });
+      });
+    });
+  }
+  function syncV41(f) {
+    if (!v41()) return;
+    var V = S.boot.v41, rank = { '119': 3, 'ED': 2, 'SAME': 1 }, act = '';
+    vals(f, 'rf').forEach(function (c) { var x = V.rf.filter(function (y) { return y[0] === c; })[0]; if (x && (!act || rank[x[2]] > rank[act])) act = x[2]; });
+    var m = $('#v41TriMsg', f);
+    if (m) m.innerHTML = act ? '<div class="msg err"><b>' + esc(V.rfAct[act]) + '</b>：先依院內急症流程處置，不必等問卷完成。' +
+      '<div class="actions-bar left"><button type="button" class="btn small" id="v41Abort">只記錄急症並結束</button><span class="note">或處置後繼續填寫，紅旗會隨本筆紀錄保存。</span></div></div>' : '';
+    var ab = $('#v41Abort', f);
+    if (ab) ab.addEventListener('click', function () { v41TriageOnly(f, ab); });
+    if (f.pack.value === 'ASTHMA') {
+      var a = ['L1-ASTHMA-1', 'L1-ASTHMA-2', 'L1-ASTHMA-3', 'L1-ASTHMA-4'].map(function (c) { return radio(f, 'l1_' + c); });
+      var g = $('#v41Gina', f);
+      if (g) g.textContent = a.every(function (v) { return v === 'Y' || v === 'N' || v === 'NA'; }) ?
+        'GINA 症狀控制：' + (function (n) { return n === 0 ? '良好控制' : n <= 2 ? '部分控制' : '未控制'; })(a.filter(function (v) { return v === 'Y'; }).length) + '（AIR／MART 用量題選「用量未增加」時以其餘 3 題判讀）' : '';
+    }
+  }
+  function v41Collect(f) {
+    if (!v41()) return {};
+    var V = S.boot.v41, code = f.pack.value, o = { v41: true, triage: { flags: vals(f, 'rf') }, assess: {}, l0: {} };
+    V.l1.forEach(function (x) { if (x[1] === 'ALL' || x[1] === code) { var v = radio(f, 'l1_' + x[0]); if (v) o.assess[x[0]] = v; } });
+    V.l0.forEach(function (x) { if (x[1] === code) { var v = radio(f, 'l0_' + x[0]); if (v) o.l0[x[0]] = v; } });
+    return o;
+  }
+  function v41TriageOnly(f, btn) {
+    var miss = [];
+    if (!MRN_RE.test(f.mrn.value.trim())) miss.push('病歷號'); if (!f.source.value) miss.push('病人來源'); if (!f.pack.value) miss.push('本次主要疾病');
+    if (miss.length) return toast('只記錄急症仍需：' + miss.join('、'), 'err');
+    btn.disabled = true; btn.textContent = '寫入中…';
+    api('submit', { record: { v41: true, triageOnly: true, mrn: f.mrn.value.trim(), source: f.source.value, pack: f.pack.value, triage: { flags: vals(f, 'rf') } } }).then(function (res) {
+      // 只記錄急症後清空表單，避免紅旗與病人資料帶到下一位
+      toast('急症已記錄（' + res.triageId + '）：' + res.actionText + '；表單已清空');
+      S.dirty = false; resetDraft(); route();
+    }).catch(function (er) { btn.disabled = false; btn.textContent = '只記錄急症並結束'; toast(er.message, 'err'); });
+  }
+  /** v4.1 C18：品項規則人員提示（依 ATC 前綴；交互作用需雙方都在本次藥品） */
+  function renderV41Rules(f) {
+    var box = $('#v41Rules', f); if (!box) return;
+    if (!v41()) { box.innerHTML = ''; return; }
+    var atcs = f._drugs.map(function (c) { var d = drug(c); return d ? String(d.atc || '').toUpperCase() : ''; }).filter(String);
+    var hit = function (list) { return list.some(function (p) { p = String(p).toUpperCase(); return atcs.some(function (a) { return a.indexOf(p) === 0; }); }); };
+    var rows = (S.boot.v41.rules || []).filter(function (r) { return hit(r.atc) && (!r.atc2.length || hit(r.atc2)); });
+    box.innerHTML = rows.length ? '<div class="msg info v41rules"><b>品項規則（人員提示，不印在病人摘要）</b><ul>' + rows.map(function (r) {
+      return '<li><b>' + esc(r.type) + '｜' + esc(r.name) + '</b>：' + esc(r.text) + ' <span class="note">（' + esc(r.src) + (r.upd ? ' ' + esc(r.upd) : '') + (r.tw ? '' : '；台灣仿單未逐字核對') + '）</span></li>';
+    }).join('') + '</ul></div>' : '';
+  }
   function isPharmTask(code) { return /-A(1[1-9]|2\d)$/.test(code || ''); }
   function isDisPack(code) { return !!DIS_SET[code]; }
   function needNoFuReason(code) { return !!DIS_SET[code] && code !== 'DDH'; }
-  function tbCodes(f) { return codes('教回要點').filter(function (c) { return c.pack === f.pack.value; }); }
+  function tbCodes(f) { return tbList(f.pack.value); }
   function tbFirst(f) {
     if (f.tbNA.checked) return 'NA';
     var tbs = tbCodes(f);
     if (!tbs.length) return radio(f, 'firstTb');
     var vs = tbs.map(function (c) { return radio(f, 'tb_' + c.code); });
     if (vs.some(function (v) { return !v; })) return '';
+    if (v40()) { vs = vs.filter(function (v) { return v === 'Y' || v === 'P' || v === 'N'; }); if (!vs.length) return 'NA'; } // v4.0：NE／UA／NA 不計入首次教回
     return vs.every(function (v) { return v === 'Y'; }) ? 'FULL' : vs.every(function (v) { return v === 'N'; }) ? 'NONE' : 'PART';
   }
   function syncTb(f, changed) {
@@ -1189,7 +1284,7 @@
     box.innerHTML = st.any ? '<b>' + (st.ha.length ? '含院內高警訊藥品（' + esc(st.ha.join('、')) + '）' : '') + (st.combo ? (st.ha.length ? '；' : '') + '抗血小板併用口服抗凝血劑（出血風險較高，建議追蹤）' : '') + '</b>：已預設電話追蹤 ' + ((S.boot.settings && S.boot.settings.haDays) || 7) + ' 天；改「本次不追蹤」須選理由。' : '';
     $$('#noFuBox option', f).forEach(function (o) { if (/^HA_/.test(o.value)) o.hidden = !st.any; });
     if (st.any && !f._fuTouched && (radio(f, 'fuMode') !== 'TEL' || !f._haDays)) { setFuMode(f, 'TEL'); f.fuDays.value = (S.boot.settings && S.boot.settings.haDays) || 7; f._haDays = true; }
-    $('#tbxBox', f).classList.toggle('hidden', !(st.ha.length && f.tbNA.checked));
+    $('#tbxBox', f).classList.toggle('hidden', !(st.ha.length && (f.tbNA.checked || (v40() && tbFirst(f) === 'NA'))));
   }
   // v3.7 W06：教回未完全答對、設定回家要做、發現不當用藥行為、發現問題、首次指導的藥品 → 預設追蹤；改「本次不追蹤」須選理由
   var W06_TXT = { TB: '教回未完全答對', ACT: '已設定回家要做', BEH: '發現不當用藥行為', ISS: '發現問題', NEW: '首次指導的藥品' };
@@ -1227,12 +1322,16 @@
   }
   function syncAutoTasks(f) {
     var a = AUTO_TASK[f.pack.value]; if (!a) return;
-    var has = activeDevices(f).some(function (c) { return a[1].indexOf(drug(c).device) >= 0; });
+    // v4.0 ENG-02：啟用 v4 結構時，本次每一個該類器具藥品都有實測才自動勾選
+    var need = f._drugs.filter(function (c) { return a[1].indexOf(drug(c).device) >= 0; }), done = activeDevices(f);
+    var has = v40() ? need.length > 0 && need.every(function (c) { return done.indexOf(c) >= 0; }) : done.some(function (c) { return a[1].indexOf(drug(c).device) >= 0; });
     var x = $('input[name="task_' + a[0] + '"][value="Y"]', f); if (!x) return;
     if (has && !x.checked) { x.checked = true; syncChip(x); x.closest('.orow').classList.add('autoset'); }
   }
   function visitLookup(f) {
     var mrn = f.mrn.value.trim(); f._visit = null; $('#visitBox', f).innerHTML = '';
+    if (f._lastMrn !== undefined && f._lastMrn !== mrn) $$('#v41Box input[name=rf]:checked', f).forEach(function (x) { x.checked = false; syncChip(x); }); // v4.1：換病人清除紅旗
+    f._lastMrn = mrn;
     if (!MRN_RE.test(mrn)) return;
     var g = f._vgen = (f._vgen || 0) + 1;
     api('visit', { mrn: mrn }).then(function (v) {
@@ -1246,7 +1345,7 @@
           if (v.lastAge.poly && +f.age.value >= 65) setChecked(f, 'poly', v.lastAge.poly, true);
         }
       }
-      renderVisit(f, v.pending || []);
+      renderVisit(f, v.pending || []); renderV41(f);
       if (f.pack.value) { renderTbItems(f, f.pack.value); syncTb(f); }
       updateProgress(f);
     }).catch(function () { /* 查詢失敗不影響填寫；追蹤仍可於待辦完成 */ });
@@ -1318,18 +1417,20 @@
     var acts = codes('行動計畫').filter(function (c) { return (c.pack === code || c.pack === 'ALL') && !isPharmTask(c.code); });
     $('#actions', f).innerHTML = acts.length ? '<div class="chips">' + acts.map(function (c) { return chip('actions', c.code, c.code === 'NOACT' ? '本次不設定' : c.text, keepA.indexOf(c.code) >= 0); }).join('') + '</div>' : '<span class="note">無選項</span>';
     var keepT = {}; $$('#tasks input[type=radio]:checked', f).forEach(function (x) { keepT[x.name] = x.value; });
+    var keepN = {}; $$('#tasks select', f).forEach(function (x) { keepN[x.name] = x.value; });
     var tasks = codes('行動計畫').filter(function (c) { return c.pack === code && isPharmTask(c.code); });
     $('#taskWrap', f).classList.toggle('hidden', !tasks.length);
     $('#tasks', f).innerHTML = tasks.map(function (c) {
       var n = 'task_' + c.code, v = keepT[n] || '';
       return '<div class="orow" role="radiogroup" aria-label="' + esc(c.text) + '"><span class="otext">' + esc(c.text) + '</span><span class="seg3">' +
-        chip(n, 'Y', '已完成', v === 'Y', 'radio') + chip(n, 'NA', '不適用', v === 'NA', 'radio') + chip(n, '', '本次未做', v === '', 'radio') + '</span></div>';
+        chip(n, 'Y', '已完成', v === 'Y', 'radio') + chip(n, 'NA', '不適用', v === 'NA', 'radio') + chip(n, '', '本次未做', v === '', 'radio') + '</span>' +
+        (v40() ? '<select name="taskna_' + esc(c.code) + '" aria-label="不適用理由" class="tasknaSel"><option value="">不適用理由</option>' + (S.boot.v40.na || []).map(function (x) { return '<option value="' + esc(x.code) + '"' + (keepN['taskna_' + c.code] === x.code ? ' selected' : '') + '>' + esc(x.text) + '</option>'; }).join('') + '</select>' : '') + '</div>';
     }).join('');
     // v3.0 F-3：逐項教回（v3.7 W45：上次未答對者排最前）
     var tbs = renderTbItems(f, code);
     $('#tbWhole', f).classList.toggle('hidden', !!tbs.length || !code);
     $('#packHint', f).innerHTML = code && PACK_NOTE[code] ? '<div class="msg info packnote"><b>' + esc(packName(code)) + '：</b>' + esc(PACK_NOTE[code]) + '</div>' : '';
-    syncTb(f); syncAutoTasks(f);
+    syncTb(f); syncAutoTasks(f); renderV41(f);
     if (!f._fuTouched) setFuMode(f, isDisPack(code) ? 'VISIT' : 'NONE');
     renderCoverage(f); autoCoverage(f);
     var kv = (S.boot.settings.kv || {})[code];
@@ -1370,12 +1471,13 @@
     var keepTb = {}; $$('#tbItems input[type=radio]:checked', f).forEach(function (x) { keepTb[x.name] = x.value; });
     var weak = ((f._visit && f._visit.tbWeak) || {})[code] || {};
     var rank = { N: 0, P: 1 };
-    var tbs = codes('教回要點').filter(function (c) { return c.pack === code; }).map(function (c, i) { return [c, i]; })
+    var tbs = tbList(code).map(function (c, i) { return [c, i]; })
       .sort(function (a, b) { var ra = rank[weak[a[0].code]], rb = rank[weak[b[0].code]]; ra = ra === undefined ? 9 : ra; rb = rb === undefined ? 9 : rb; return ra - rb || a[1] - b[1]; }).map(function (x) { return x[0]; });
     $('#tbItems', f).innerHTML = tbs.map(function (c) {
       var n = 'tb_' + c.code, v = keepTb[n] || '', w = weak[c.code];
       return '<div class="orow' + (w ? ' weak' : '') + '" role="radiogroup" aria-label="' + esc(c.text) + '"><span class="otext">' + esc(c.text) + (w ? ' <span class="tag bad">上次' + (w === 'N' ? '未答對' : '提示後答對') + '</span>' : '') + '</span><span class="seg3">' +
-        chip(n, 'Y', '答對', v === 'Y', 'radio') + chip(n, 'P', '提示後答對', v === 'P', 'radio') + chip(n, 'N', '未答對', v === 'N', 'radio') + '</span></div>';
+        chip(n, 'Y', '答對', v === 'Y', 'radio') + chip(n, 'P', '提示後答對', v === 'P', 'radio') + chip(n, 'N', '未答對', v === 'N', 'radio') +
+        (v40() ? (S.boot.v40.tbExtra || []).map(function (x) { return chip(n, x[0], x[1], v === x[0], 'radio'); }).join('') : '') + '</span></div>';
     }).join('');
     return tbs;
   }
@@ -1573,7 +1675,7 @@
     };
   }
 
-  function collect(f, sig) { return v38Collect(f, collect0(f, sig)); }
+  function collect(f, sig) { return Object.assign(v38Collect(f, collect0(f, sig)), v41Collect(f)); }
   function collect0(f, sig) {
     var resp = f.response.value.trim();
     var auto = f.response.dataset.auto;
@@ -1585,9 +1687,10 @@
       teachback: (function () { var t1 = tbFirst(f); return t1 === 'FULL' || t1 === 'NA' ? t1 : radio(f, 'teachback'); })(),
       v30: true, v32: true, v34: true, ward: f.ward.value.trim(), age: f.age.value.trim(), poly: radio(f, 'poly') || '',
       tbItems: (function () { var o = {}; if (f.tbNA.checked) return o; tbCodes(f).forEach(function (c) { var v = radio(f, 'tb_' + c.code); if (v) o[c.code] = v; }); return o; })(),
+      taskNa: (function () { var o = {}; if (!v40()) return o; $$('#tasks select', f).forEach(function (x) { if (x.value) o[x.name.slice(7)] = x.value; }); return o; })(),
       tasks: (function () { var o = {}; codes('行動計畫').filter(function (c) { return c.pack === f.pack.value && isPharmTask(c.code); }).forEach(function (c) { o[c.code] = radio(f, 'task_' + c.code) || 'N'; }); return o; })(),
       fuMode: (function () { var m = radio(f, 'fuMode'); return m === 'VISIT' || m === 'TEL' ? m : ''; })(), fuModeUi: radio(f, 'fuMode') || '',
-      noFuReason: f.noFuReason.value, fuDone: collectFuDone(f), v36: true, v37: true, cutParts: cutStr(f), tbExcept: f.tbNA.checked ? f.tbExcept.value : '',
+      noFuReason: f.noFuReason.value, fuDone: collectFuDone(f), v36: true, v37: true, cutParts: cutStr(f), tbExcept: f.tbNA.checked || (v40() && tbFirst(f) === 'NA') ? f.tbExcept.value : '',
       coverage: vals(f, 'coverage'), supervisor: f.supervisor ? f.supervisor.value : '',
       actions: vals(f, 'actions'), caregiver: f.caregiver.checked,
       needFu: f.needFu.checked, fuDays: f.fuDays.value, fuRole: f.fuRole.value, needRef: f.needRef.checked,
@@ -1620,7 +1723,7 @@
     (r.fuDone || []).forEach(function (x) { if (!x.result) add('visit', '回診時追問「' + x.label + '」的追蹤結果'); });
     if (!r.pack) add('pack', '本次主要疾病');
     if (!r.response && !r.drugs.length) add('response', '醫療人員回應（或選擇藥品）');
-    var nTb = Object.keys(r.tbItems || {}).length, needTb = codes('教回要點').filter(function (c) { return c.pack === r.pack; }).length;
+    var nTb = Object.keys(r.tbItems || {}).length, needTb = tbList(r.pack).length;
     if (r.firstTeachback !== 'NA' && nTb && nTb < needTb) add('teachback', '教回（每一項都要選）');
     else if (!r.firstTeachback && !r.devices.length) add('teachback', needTb ? '教回（每一項都要選）' : '第一次教回結果');
     if ((r.firstTeachback === 'PART' || r.firstTeachback === 'NONE') && !r.teachback) add('teachback', '重新說明後的教回結果');
@@ -1634,6 +1737,7 @@
     if (r.fuModeUi === 'NONE' && hs.any && r.noFuReason === 'HA_OTHER' && r.advice.length < 4) add('noFuReason', '不追蹤理由「其他」：請在全人照護建議（第 3 段下方「更多」）說明');
     if (hs.ha.length && r.firstTeachback === 'NA' && !r.tbExcept) add('tbExcept', '高警訊藥品無法教回的理由');
     r.devices.forEach(function (d) { if (!d.methods.length) add('devices', drug(d.drug).brand + ' 指導方式'); });
+    if (v40()) Object.keys(r.tasks || {}).forEach(function (c) { if (r.tasks[c] === 'NA' && !(r.taskNa || {})[c]) add('actions', '藥師作業選「不適用」時請選理由'); });
     return e;
   }
   function showFieldErrors(f, miss) {
@@ -1788,7 +1892,9 @@
           '<form data-ref="' + esc(x.id) + '" data-label="' + esc(x.packName + ' 末四碼 ' + x.last4) + '">' + ctxHtml(x.ctx) +
           '<div class="row two"><div><label class="f">處理結果</label><select name="result"><option value="">請選擇</option>' + refOpts + '</select></div>' +
           '<div><label class="f">說明</label><input type="text" name="note" maxlength="1000"></div></div>' +
-          '<div class="actions-bar"><button class="btn small">完成轉介</button></div></form></details>';
+          (v41() ? '<div><label class="f">原需求是否已解決 <span class="req">*</span></label><select name="solved"><option value="">請選擇</option><option value="Y">已解決</option><option value="N">未解決</option><option value="U">不明</option></select></div>' : '') +
+          '<div class="actions-bar">' + (v41() && x.state === '待受理' ? '<button type="button" class="btn small ghost" data-racc="' + esc(x.id) + '">受理</button> ' : (v41() && x.state === '已受理' ? '<span class="tag">已受理</span> ' : '')) +
+          '<button class="btn small">完成轉介</button></div></form></details>';
       }).join('');
       view.innerHTML =
         '<div class="card" id="fuCard"><h2>追蹤（<span id="fuN">' + t.followups.length + '</span>）</h2>' + (t.followups.length ? fuHtml : '<div class="empty">沒有待辦追蹤</div>') + '</div>' +
@@ -1884,13 +1990,21 @@
             .catch(function (er) { toast(er.message, 'err'); btn.disabled = false; btn.textContent = '完成追蹤'; });
         });
       });
+      $$('[data-racc]', view).forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          api('refAccept', { id: b.getAttribute('data-racc') }).then(function () { b.outerHTML = '<span class="tag">已受理</span>'; toast('已受理'); })
+            .catch(function (er) { b.disabled = false; toast(er.message, 'err'); });
+        });
+      });
       $$('form[data-ref]', view).forEach(function (f) {
         f.addEventListener('submit', function (e) {
           e.preventDefault();
           if (!f.result.value) return toast('請選擇處理結果', 'err');
+          if (f.solved && !f.solved.value) return toast('請選擇原需求是否已解決', 'err');
           var btn = f.querySelector('button');
           btn.disabled = true; btn.textContent = '寫入中…';
-          api('referral', { id: f.getAttribute('data-ref'), result: f.result.value, note: f.note.value })
+          api('referral', { id: f.getAttribute('data-ref'), result: f.result.value, note: f.note.value, solved: f.solved ? f.solved.value : '' })
             .then(function () { done(f, 'ref'); })
             .catch(function (er) { toast(er.message, 'err'); btn.disabled = false; btn.textContent = '完成轉介'; });
         });
