@@ -516,3 +516,9 @@ body.dash-wide main { max-width: 1240px; }
 .v41l0 .otext .note{display:block}
 .v41rules ul{margin:4px 0 0 18px;padding:0}
 .v41rules li{margin:2px 0}
+/* v4.4 成效儀表板：K08 信賴區間格、K04 天花板、模組下鑽 */
+.h39.ci { outline: 1px dashed #8aa0b4; outline-offset: -3px; }
+.h39 sup, .mv sup { font-size: .65em; margin-left: 1px; }
+.h39.ceil { box-shadow: inset 0 0 0 2px var(--warn); }
+button.lnk { background: none; border: 0; padding: 0; color: var(--brand); text-decoration: underline; cursor: pointer; font: inherit; }
+.mrow .tag { margin-left: 4px; vertical-align: middle; }
