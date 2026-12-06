@@ -6,33 +6,35 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com">
 <title>疾病全人照護平台</title>
-<link rel="stylesheet" href="style.css?v=4.4.0">
+<link rel="stylesheet" href="style.css?v=4.6.0">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
+<a class="skip" href="#view">跳到主要內容</a>
 <header class="top">
   <h1 id="appName">疾病全人照護平台</h1>
   <div class="who" id="who"></div>
 </header>
 <nav class="tabs hidden" id="tabs">
   <a href="#home" data-v="home">首頁</a>
-  <a href="#record" data-v="record">新增<span class="lg">紀錄</span></a>
-  <a href="#tasks" data-v="tasks">待追蹤<span class="lg">病人</span><span class="badge hidden" id="taskBadge"></span></a>
-  <a href="#history" data-v="history">病人<span class="lg">照護主頁</span></a>
-  <a href="#dashboard" data-v="dashboard">成效<span class="lg">儀表板</span></a>
+  <a href="#record" data-v="record">記錄</a>
+  <a href="#tasks" data-v="tasks">待追蹤<span class="badge hidden" id="taskBadge" aria-hidden="true"></span></a>
+  <a href="#history" data-v="history">病人</a>
+  <a href="#dashboard" data-v="dashboard">儀表板</a>
 </nav>
 <main id="main">
   <div class="login" id="login">
     <div class="card">
-      <h2>請以 Google 帳號登入</h2>
-      <p class="note">僅限控制台授權名單內之人員使用。</p>
+      <h2>疾病全人照護平台</h2>
+      <p>藥師用藥指導紀錄、追蹤與成效監測。</p>
+      <p class="note">請以授權名單內的 Google 帳號登入（同仁電聯登錄之電子郵件）。不在名單或登入失敗，請聯絡藥劑科平台管理者。</p>
       <div id="gsiBtn" style="display:flex;justify-content:center;margin:16px 0"></div>
       <div id="loginMsg"></div>
     </div>
   </div>
-  <div id="view"></div>
+  <div id="view" tabindex="-1"></div>
   <div id="printArea"></div>
 </main>
-<script src="app.js?v=4.4.0"></script>
+<script src="app.js?v=4.6.0"></script>
 </body>
 </html>
