@@ -164,7 +164,7 @@
   }
 
   /** v3.4 W01：病人顯示「科別｜病房-床號｜末四碼」（完整病歷號需點擊，寫稽核） */
-  function whoTxt(x) { return esc(x.where || ('末四碼 ' + (x.last4 || '—') + (S.boot && S.boot.v46 && S.boot.v46.on ? '（未填科別）' : ''))); }
+  function whoTxt(x) { var w = x.where || ('末四碼 ' + (x.last4 || '—')); if (S.boot && S.boot.v46 && S.boot.v46.on && w.indexOf('｜') < 0) w += '（未填科別）'; return esc(w); }
   function pidBtn(recId) { return recId ? '<button type="button" class="btn small ghost" data-pid="' + esc(recId) + '">顯示病歷號</button>' : ''; }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-pid]');
@@ -478,12 +478,13 @@
         '<div class="note">裝置技巧評估 ' + h.month.devices + ' 次，首次通過率 ' + (h.month.passRate === null ? '—' : h.month.passRate + '%') + '（' + h.month.judged + ' 次可判定）；已排除測試病歷號</div>' +
         '<div class="actions-bar"><a class="btn small ghost" href="#dashboard">看儀表板</a></div>';
       $('#hrecent').className = '';
-      $('#hrecent').innerHTML = h.recent.length ? h.recent.map(function (r, i) {
+      var hrec = v46() ? h.recent.filter(function (r) { return !r.test || S.v46test; }) : h.recent; // v4.6 MC46-03
+      $('#hrecent').innerHTML = hrec.length ? hrec.map(function (r, i) {
         return '<div class="dres' + (i >= 5 ? ' more hidden' : '') + '"><div class="dmain"><b>' + whoTxt(r) + '</b>' + (r.test ? ' <span class="tag">測試</span>' : '') + '　' + esc(r.packName) + ' <span class="note">' + esc(r.time) + '</span>' +
           (r.drugs.length ? '<div class="note">' + esc(r.drugs.map(function (d) { return d.brand; }).join('、')) + '</div>' : '') + '</div>' +
           '<button type="button" class="btn small ghost" data-sum="' + esc(r.recordId) + '">摘要</button>' +
           (r.drugs.length ? '<button type="button" class="btn small" data-again="' + esc(r.recordId) + '">同藥再指導</button>' : '') + '</div>';
-      }).join('') + (h.recent.length > 5 ? '<div class="actions-bar left"><button type="button" class="btn small ghost" id="hrecentMore">顯示全部 ' + h.recent.length + ' 位</button></div>' : '') : '<div class="empty">近 7 日沒有紀錄</div>';
+      }).join('') + (hrec.length > 5 ? '<div class="actions-bar left"><button type="button" class="btn small ghost" id="hrecentMore">顯示全部 ' + hrec.length + ' 位</button></div>' : '') : '<div class="empty">近 7 日沒有紀錄</div>';
       if ($('#hrecentMore')) $('#hrecentMore').addEventListener('click', function () { $$('#hrecent .more').forEach(function (x) { x.classList.remove('hidden'); }); this.remove(); });
       $$('[data-sum]', $('#hrecent')).forEach(function (bt) {
         bt.addEventListener('click', function () { api('summary', { recordId: bt.getAttribute('data-sum') }).then(showSummary).catch(function (e) { toast(e.message, 'err'); }); });
@@ -1733,7 +1734,7 @@
     if ((r.firstTeachback === 'PART' || r.firstTeachback === 'NONE') && !r.teachback) add('teachback', '重新說明後的教回結果');
     if (isUgy() && r.supervision !== 'PRES' && r.supervision !== 'REV') add('supervision', '督導方式（教師在場或事後覆核）');
     if ((isUgy() || r.supervision === 'REV') && !r.supervisor) add('supervisor', '督導教師');
-    if (!r.actions.length) add('actions', '行動計畫');
+    if (!r.actions.length) add('actions', '病人回家要做（或選「本次不設定」）');
     if (!r.v38 && r.behaviors.length && !r.intervention) add('intervention', '介入結果');
     if (r.needRef && !r.refRoles.length) add('refRoles', '轉介職類');
     var hfm = $('#recForm'), hs = hfm && hfm._drugs ? haState(hfm) : { ha: [], any: false };
@@ -2309,6 +2310,8 @@
       (it.issues.length ? '<div class="note">發現問題：' + esc(it.issues.join('、')) + '</div>' : '') +
       (it.teachback ? '<div class="note">教回：' + esc(it.teachback) + '</div>' : '') +
       (it.actions.length ? '<div class="note">回家要做：' + esc(it.actions.join('、')) + '</div>' : '') +
+      (it.tasks && it.tasks.length ? '<div class="note">藥師本次完成：' + esc(it.tasks.join('、')) + '</div>' : '') +
+      (it.eduDate ? '<div class="note">事後補登；實際指導日期 ' + esc(it.eduDate) + '</div>' : '') +
       (it.followup ? '<div class="note">追蹤：' + esc(it.followup.status) + '（到期 ' + esc(it.followup.due) + '）' + esc(it.followup.result) + '</div>' : '') +
       '<div class="actions-bar"><button type="button" class="btn ghost small" data-sum="' + esc(it.id) + '">病人版摘要</button>' +
       '<button type="button" class="btn ghost small" data-fix="' + esc(it.id) + '">建立更正紀錄</button>' +
@@ -2651,7 +2654,7 @@
           var sp = trend.map(function (t) { var q = m39Val(m, m39Get(X, t, 'ALL', 'ALL', m.code), RL); return q.ok && q.cmp ? q.v : null; });
           var sub = m.type === 'count' ? '' : m.type === 'median' ? (v.d ? 'n=' + v.d : '本月無適用紀錄') : (v.d ? v.n + '／' + v.d + (r.ciTxt ? '｜' + r.ciTxt : '') + (v.na ? '｜未評估 ' + v.na : '') : '本月無適用紀錄');
           var tags = (D.v44 && lay4 && m.code === firstOf[g] ? ' <span class="tag ok">主指標</span>' : '') + (m39Ceil(D, m, v) ? ' <span class="tag">天花板</span>' : '') + (m.ver && (!v46() || v46Lv() >= 4) ? ' <span class="note">' + esc(m.ver) + '</span>' : '');
-          return '<div class="mrow' + (v46() && sub === '本月無適用紀錄' ? ' nodata' : '') + '" data-code="' + m.code + '"' + (m.num ? ' title="' + esc('分子：' + m.num + '；分母：' + m.den) + '"' : '') + '><div class="mn">' + esc(m.name) + tags + '</div><div class="mv">' + esc(r.txt) + (r.ci ? '<sup>*</sup>' : '') + '</div><div class="ms">' + esc(sub) + '</div>' +
+          return '<div class="mrow' + (v46() && sub === '本月無適用紀錄' && !(D.v44 && lay4 && m.code === firstOf[g]) ? ' nodata' : '') + '" data-code="' + m.code + '"' + (m.num ? ' title="' + esc('分子：' + m.num + '；分母：' + m.den) + '"' : '') + '><div class="mn">' + esc(m.name) + tags + '</div><div class="mv">' + esc(r.txt) + (r.ci ? '<sup>*</sup>' : '') + '</div><div class="ms">' + esc(sub) + '</div>' +
             '<div class="md">' + m39Delta(m, r, pv) + '</div><div class="mk">' + m39Spark(sp) + '</div></div>';
         }).join('') + '</div></section>';
       }).join('');
@@ -2763,6 +2766,10 @@
       var have = X.dimCodes[dim] || {};
       var rates = D.metrics.filter(function (x) { return x[4] === 'rate' && have[x[0]]; });
       var def = dim === 'L0' ? 'G2' : dim === 'DEV' ? 'D1' : have.T4 ? 'T4' : 'T1';
+      if (v46()) { // v4.6：預設指標須在可比較月份有分母，避免整表空白
+        var hasD = function (c) { return comp.some(function (m) { return (m39Get(X, m, 'ALL', 'ALL', c).d || 0) > 0; }); };
+        if (!hasD(def)) { var r1 = rates.filter(function (x) { return hasD(x[0]); })[0]; if (r1) def = r1[0]; }
+      }
       var code = S.d39Met && have[S.d39Met] && X.met[S.d39Met] && X.met[S.d39Met].type === 'rate' && S.d39Met.indexOf('C_') !== 0 ? S.d39Met : (have[def] ? def : (rates[0] || [])[0]);
       var span = S.d39Span || 6, allM = !!S.d39All;
       var pool = allM ? X.months : comp, months = pool.slice(-span);
@@ -3133,9 +3140,10 @@
     var miss = localCheck(collect(f, { data: function () { return ''; } })), bad = {};
     miss.forEach(function (m) { var b = v46Box(f, m.field), st = b && b.closest('[data-v46s]'); var k = st ? st.getAttribute('data-v46s') : '7'; bad[k] = (bad[k] || 0) + 1; });
     $$('#v46bar [data-v46go]', f).forEach(function (b) { var k = b.getAttribute('data-v46go'); b.classList.toggle('todo', !!bad[k]); $('.m', b).textContent = bad[k] ? '缺 ' + bad[k] : ''; });
-    // MC46-29：群組名稱
+    var rt = $('#v46roleTxt', f); if (rt && f.fuRole) { var ro = f.fuRole.options[f.fuRole.selectedIndex]; rt.textContent = ro ? ro.text : ''; } // 程式帶值時同步收合標題
+    // MC46-29：群組名稱（外層含其他欄位者不加，避免取到內層標籤）
     $$('[data-field]', f).forEach(function (d) {
-      if (d.getAttribute('role') || !$('input[type=radio],input[type=checkbox]', d)) return;
+      if (d.getAttribute('role') || !$('input[type=radio],input[type=checkbox]', d) || $('[data-field]', d)) return;
       var lb = $('label.f', d); if (!lb) return;
       if (!lb.id) lb.id = 'lb46_' + d.getAttribute('data-field');
       d.setAttribute('role', $('input[type=radio]', d) ? 'radiogroup' : 'group'); d.setAttribute('aria-labelledby', lb.id);
@@ -3198,7 +3206,7 @@
     var draw = function (h) {
       var rs = (h.recent || []).filter(function (r) { return !r.test || S.v46test; });
       box.innerHTML = '<h2>近 7 日我照護的病人</h2>' + (rs.length ? rs.slice(0, 10).map(function (r) {
-        return '<div class="dres"><div class="dmain"><b>' + whoTxt(r) + '</b>　' + esc(r.packName) + ' <span class="note">' + esc(r.time) + '</span></div><button type="button" class="btn small" data-v46open="' + esc(r.recordId) + '">開啟</button></div>';
+        return '<div class="dres"><div class="dmain"><b>' + whoTxt(r) + '</b>' + (r.test ? ' <span class="tag">測試</span>' : '') + '　' + esc(r.packName) + ' <span class="note">' + esc(r.time) + '</span></div><button type="button" class="btn small" data-v46open="' + esc(r.recordId) + '">開啟</button></div>';
       }).join('') + '<p class="note">開啟時會調出完整病歷號並留存稽核紀錄。</p>' : '<div class="empty">近 7 日沒有紀錄</div>');
       $$('[data-v46open]', box).forEach(function (b) { b.addEventListener('click', function () {
         b.disabled = true;
@@ -3255,6 +3263,7 @@
       var t = l.lastChild; if (!t || t.nodeType !== 3) return;
       t.nodeValue = t.nodeValue.replace(/^本次未評估$/, '沒做').replace(/^本次未做$/, '沒做');
     });
+    var th = $('#taskWrap .hint', f); if (th) th.textContent = th.textContent.replace('保持「本次未做」', '保持「沒做」');
     $$('#covBox .chip', f).forEach(function (l) { var t = l.lastChild; if (t && t.nodeType === 3 && /提供用藥紀錄/.test(t.nodeValue)) t.nodeValue = '給病人用藥清單（藥歷）'; });
   }
   var __enh46b = v46Enhance;
