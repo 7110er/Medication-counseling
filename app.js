@@ -2286,7 +2286,7 @@
         (f.claim ? ' <span class="tag">' + esc(f.claim.who) + ' 處理中</span>' : '') + (f.nc ? ' <span class="tag bad">未接通 ' + f.nc + ' 次</span>' : '') + (f.handoff ? '<div class="note">上次交接：' + esc(f.handoff) + '</div>' : ''));
     });
     (c.open.referrals || []).forEach(function (x) { open.push('轉介 ' + esc(x.role) + '（第 ' + x.days + ' 天）'); });
-    return '<div class="card care"><h2>' + esc(h.where || ('末四碼 ' + h.last4)) + '</h2>' +
+    return '<div class="card care"><h2>' + esc(h.where || ('末四碼 ' + h.last4)) + (h.test ? ' <span class="tag">測試</span>' : '') + '</h2>' +
       '<div class="care4">' +
       '<div class="c4 step-' + esc(c.step.k) + '"><div class="ck">目前在哪一步</div><div class="cv">' + esc(c.step.t) + '</div></div>' +
       '<div class="c4"><div class="ck">進行中的回家計畫</div>' + planHtml + '</div>' +
