@@ -577,8 +577,22 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 .foot-ver { white-space: nowrap; }
 
 /* v4.8 L-03／L-04：重新登入橫條（畫面保留）、工作階段提醒 */
-.relogin { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--surface); border-bottom: 2px solid var(--bad-line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,.12)); }
+.relogin { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--card); border-bottom: 2px solid var(--bad-line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,.12)); }
 .relogin.hidden { display: none; }
 .relogin .note { flex-basis: 100%; }
 .sessnote { font-size: var(--fs-xs); color: var(--warn); background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: var(--r-sm); padding: 2px 8px; }
 .sessnote.hidden { display: none; }
+
+/* v4.8.1 全人快篩第一期 */
+.v481why { margin: 6px 0; }
+.v481clue, .v481prev { margin: 2px 0 6px 12px; font-size: var(--fs-sm); }
+.v481clue.hidden, .v481prev.hidden { display: none; }
+.v481c, .v481pv { margin: 3px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.v481tag { font-size: var(--fs-xs); color: var(--brand); border: 1px solid var(--brand-line); border-radius: var(--r-sm); padding: 0 4px; }
+.v481pv { color: var(--muted); }
+.v481plan { margin: 2px 0 8px 12px; }
+.v481pr { margin: 4px 0; padding: 6px 8px; border-left: 3px solid var(--brand-line); background: var(--surface-2); }
+.v481pr.v481need { border-left-color: var(--warn-line); background: var(--warn-soft); }
+.v481w { margin-top: 4px; }
+.v481w.hidden { display: none; }
+.v481giver { margin: 4px 0 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

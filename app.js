@@ -3371,7 +3371,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '4.8.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '4.8.1'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -3407,8 +3407,9 @@
     catch (e) { return 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
   }
   /** D-02①：送出時有待判定作業，提醒一次（不強制、不代填） */
+  function v48Complete(f) { try { return !localCheck(collect(f, { data: function () { return ''; } })).length; } catch (x) { return false; } } // v4.8.1：必填未完成時先由必填檢核處理，不先跳提醒
   function v47PendCheck(f, e) {
-    if (!f._v46 || f._pendWarned) return;
+    if (!f._v46 || f._pendWarned || !v48Complete(f)) return;
     v46AutoTasks(f);
     var codes = Object.keys(f._taskPend || {}); if (!codes.length) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -3474,5 +3475,208 @@
     var m = String(t || '').match(/(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
     return '資料更新：' + (m ? (m[1] === today() ? '今天 ' : m[1] + ' ') + m[2] : esc(t || '尚未彙總'));
   }
+  /* ---------- v4.8.1 全人快篩第一期（Sean 2026-12-07 簽核 v4.8 藍圖 W-01～W-08、W-15；4_ 承接對照上半團隊修正版） ----------
+   * 原則：線索只提示、點了才帶入（吞藥一題維持 v4.6 R02 既有自動帶入）；前次結果只顯示不預填；處理方式不代選；
+   *       送出時提醒一次不強制；有自殺或自傷想法須建立轉介（既有強制規則不變）。 */
+  function v481() { return v46() && !!(S.boot && S.boot.v481 && S.boot.v481.on); }
+  function v481Dom(code) { var V = S.boot.v38.screen, k = Object.keys(V).filter(function (x) { return V[x][1].indexOf(code) >= 0; })[0]; return k || ''; }
+  function v481Txt(code) { return codeText('發現問題', code); }
+  /** W-01：必填原因（各條件分列；年齡未填不得預設為選填） */
+  function v481Why(f) {
+    var ag = f.age.value === '' ? null : parseInt(f.age.value, 10), src = f.source ? f.source.value : '', st = f._drugs ? haState(f) : { ha: [] }, w = [];
+    if (ag !== null && ag >= 65) w.push(ag + ' 歲（≥65）');
+    if (src === 'IPD') w.push('住院'); if (src === 'DC') w.push('出院前');
+    if (st.ha.length) w.push('含高警訊藥品');
+    if (w.length) return '本次必填：' + w.join('、') + '。';
+    if (ag === null) return '年齡未填，無法判斷是否必填：請先填年齡。';
+    return '本次選填，可略過（未滿 65 歲、非住院或出院前、無高警訊藥品）。';
+  }
+  /** W-02：由前面作答推得之線索（依 4_ 團隊修正版）；opts＝一鍵帶入之細項分流 */
+  function v481Clues(f) {
+    var C = { PHY: [], EMO: [], LIT: [], SUP: [], COORD: [] }, beh = vals(f, 'behaviors'), tg = radio(f, 'target');
+    if (radio(f, 'l1_L1-STROKE-1') === 'Y') C.PHY.push({ k: 'swal', t: '開場：吞藥有困難（已帶入身體功能）。另檢視是否用可能加重吞嚥困難之藥品（抗膽鹼、精神科藥物），個別藥品請用安心桃選。' });
+    if ($$('input[data-k="ck"][value="N"]:checked', f).length) C.PHY.push({ k: 'dev', t: '裝置步驟未做到：先判斷是做不到還是不知道。', opts: [['做不到（手部力量、吸氣力、視力）', 'P12'], ['不知道步驟', 'P23']] });
+    if (beh.indexOf('M08') >= 0) C.PHY.push({ k: 'M08', t: '未依指示自我監測：先判斷原因。', opts: [['不會操作血糖機或血壓計', 'P12'], ['不知道要測', 'P23'], ['沒有設備或費用', 'P32']] });
+    if (beh.indexOf('M03') >= 0) {
+      C.EMO.push({ k: 'M03m', t: '漏服或服藥時間錯誤：若因常忘記，請在本列評估記憶。' });
+      C.LIT.push({ k: 'M03', t: '漏服或服藥時間錯誤：依原因分流（常忘記請改評估「情緒與認知」）。', opts: [['擔心副作用或覺得不需要', 'P23'], ['費用或取藥困難', 'P32'], ['作息不配合', 'P33']] });
+    }
+    if (tg === 'CG' || tg === 'BOTH') {
+      C.LIT.push({ k: 'cg', t: '指導對象含照顧者：本列改評估照顧者；照顧者非華語時使用其能理解之語言資源。' });
+      C.SUP.push({ k: 'cg2', t: '指導對象含照顧者：請在下方記錄「實際給藥者」，追蹤電話找對人。' });
+    }
+    if (beh.indexOf('M09') >= 0) C.SUP.push({ k: 'M09', t: '與食物、飲料或酒精不當併用。', opts: [['生活習慣', 'P33']] });
+    if (beh.indexOf('M05') >= 0) C.COORD.push({ k: 'M05', t: '重複用藥或多處取藥。', opts: [['照護協調困難', 'P52']] });
+    if (beh.indexOf('M06') >= 0 || radio(f, 'l1_L1-ALL-OTC') === 'Y') C.COORD.push({ k: 'otc', t: '有院外藥、偏方或保健品：列入用藥清單、提醒回診帶全部藥品；交互作用請用安心桃選，本平台不判定。', opts: [['藥物問題', 'P13']] });
+    var pl = radio(f, 'poly'); if (pl === '5-9' || pl === 'GE10') C.COORD.push({ k: 'poly', t: '長期用藥 ≥5 項（只作線索，不代表有問題）。' });
+    var src = f.source ? f.source.value : ''; if (src === 'IPD' || src === 'DC') C.COORD.push({ k: 'tr', t: '住院／出院前轉銜（只作線索）；出入院藥單有落差、多處取藥或有院外藥時才選「照護協調困難」。' });
+    return C;
+  }
+  /** 一鍵帶入：選該列「有困難」並勾細項；記錄線索來源 */
+  function v481Pick(f, code, src) {
+    var dom = v481Dom(code); if (!dom) return;
+    v46Radio(f, 'scr_' + dom, 'Y');
+    var x = $('input[name="issues"][value="' + code + '"]', f);
+    if (x && !x.checked) { x.checked = true; syncChip(x); x.dispatchEvent(new Event('change', { bubbles: true })); }
+    (f._scrClue = f._scrClue || {})[code] = src || 'clue';
+    v481Paint(f);
+  }
+  function v481Enhance(f) {
+    if (f._v481) return; f._v481 = true; f._scrClue = {}; f._scrPrev = {};
+    var sc = $('#scrCard', f); if (!sc) return;
+    var B = S.boot.v481;
+    $('h2', sc).insertAdjacentHTML('afterend', '<div class="msg info v481why" id="v481why" role="status"></div>');
+    var note = $('.note', sc); if (note) note.firstChild.nodeValue = '問病人的四列選「沒有困難／有困難／沒問」；照護協調為藥師判斷，選「沒有問題／有問題／沒評估」。選「有」再勾細項並決定處理方式。';
+    Object.keys(S.boot.v38.screen).forEach(function (k) {
+      var row = $('input[name="scr_' + k + '"]', sc); row = row && row.closest('.orow'); if (!row) return;
+      row.insertAdjacentHTML('afterend', '<div class="v481clue hidden" id="v481c_' + k + '"></div><div class="v481prev hidden" id="v481p_' + k + '"></div>');
+      var det = $('#scrd_' + k, f); if (det) det.insertAdjacentHTML('afterend', '<div class="v481plan" id="v481pl_' + k + '"></div>');
+    });
+    // W-03：照護協調改藥師判斷列
+    var cr = $('input[name="scr_COORD"]', sc); cr = cr && cr.closest('.orow');
+    if (cr) {
+      $('.otext', cr).innerHTML = '<b>藥師判斷：照護協調</b><span class="hint">不問病人。出院帶藥與入院前用藥未核對、看 ≥2 家院所、多處取藥、有院外藥或保健品未列清單 → 有問題</span>';
+      var lab = { N: '沒有問題', Y: '有問題', U: '沒評估' };
+      $$('.chip', cr).forEach(function (l) { var x = $('input', l); if (x && lab[x.value]) l.lastChild.nodeValue = lab[x.value]; });
+    }
+    // 實際給藥者（4_ 指導對象列團隊修正）
+    var sup = $('#v481c_SUP', f);
+    if (sup) sup.insertAdjacentHTML('afterend', '<div class="v481giver" data-field="giver"><span class="note">實際給藥者（追蹤電話找誰）：</span><span class="chips">' +
+      Object.keys(B.giver).map(function (g) { return chip('giver', g, B.giver[g], false, 'radio'); }).join('') + '</span></div>');
+    // W-06：教回後回頭提示
+    var tb = $('#taskWrap', f); tb = tb && tb.closest('.card');
+    if (tb) tb.insertAdjacentHTML('beforeend', '<div class="msg warn hidden" id="v481tb" role="status"></div>');
+    // W-07：約定與追蹤步驟收尾摘要
+    var fu = $('[data-field="fu"]', f); fu = fu && fu.closest('.card');
+    if (fu) $('h2', fu).insertAdjacentHTML('afterend', '<div class="msg hidden" id="v481sum" role="status"></div>');
+    f.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-v481pick]'); if (b) { v481Pick(f, b.getAttribute('data-v481pick'), b.getAttribute('data-src') || 'clue'); return; }
+      var t = e.target.closest('[data-v481tb]');
+      if (t) { var c = t.getAttribute('data-v481tb'); if (c === 'no') f._tbDismiss = 1; else v481Pick(f, c, 'tb'); v481Paint(f); return; }
+      if (e.target.closest('#v481go')) { v46Set(f, 3); var s3 = $('#scrCard', f); if (s3) s3.scrollIntoView({ block: 'start' }); }
+    });
+    f.addEventListener('change', function (e) {
+      var n = e.target.name || '';
+      if (/^scrpa_/.test(n)) v481OnPlan(f, n.slice(6), e.target.value);
+      if (/^scrprev_/.test(n)) f._scrPrev[n.slice(8)] = e.target.value;
+      v481Paint(f);
+    });
+    f.addEventListener('submit', function (e) { v481SubmitCheck(f, e); }, true);
+  }
+  /** W-05：選「安排追蹤」帶入電話追蹤（出院前 2 個工作日、其餘 7 天）與藥師；選「轉介」帶入現有建議職類 */
+  function v481OnPlan(f, code, a) {
+    if (a === 'FU') {
+      v46Radio(f, 'fuMode', 'TEL');
+      var dc = f.source && f.source.value === 'DC', d = 7;
+      if (dc) { var t = new Date(), k = 0; d = 0; while (k < 2) { d++; t.setDate(t.getDate() + 1); if (t.getDay() !== 0 && t.getDay() !== 6) k++; } }
+      if (f.fuDays) { f.fuDays.value = d; f.fuDays.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (f.fuRole && $('option[value="PHA"]', f.fuRole)) { f.fuRole.value = 'PHA'; f.fuRole.dispatchEvent(new Event('change', { bubbles: true })); }
+      toast('已設定電話追蹤 ' + d + ' 天（' + (dc ? '出院後 2 個工作日內' : '7 天') + '）、藥師；可在「約定與追蹤」修改');
+    }
+    if (a === 'REF') { var r = V38_ISSUE_ROLE[code]; if (r) { setChecked(f, 'xr', r, true); v38XrRows(f); v38Issues(f); updateProgress(f); } }
+  }
+  function v481Issues(f) { return v38IssueVals(f).filter(function (c) { return !!v481Dom(c); }); }
+  function v481Missing(f) { return v481Issues(f).filter(function (c) { if (c === 'P24') return false; var a = radio(f, 'scrpa_' + c); return !a || (a === 'NONE' && !radio(f, 'scrpw_' + c)); }); }
+  function v481Paint(f) {
+    if (!f || !f._v481) return;
+    var B = S.boot.v481, why = $('#v481why', f); if (why) why.textContent = v481Why(f);
+    var C = v481Clues(f), prev = (f._visit && f._visit.prevScr) || null;
+    Object.keys(C).forEach(function (k) {
+      var box = $('#v481c_' + k, f); if (!box) return;
+      var ch = C[k].map(function (c) {
+        return '<div class="v481c"><span class="v481tag">線索</span>' + esc(c.t) + (c.opts ? ' ' + c.opts.map(function (o) {
+          return '<button type="button" class="btn small ghost" data-v481pick="' + esc(o[1]) + '">' + esc(o[0]) + '→' + esc(v481Txt(o[1])) + '</button>'; }).join(' ') : '') + '</div>';
+      }).join('');
+      if (box._h !== ch) { box._h = ch; box.innerHTML = ch; }
+      box.classList.toggle('hidden', !C[k].length);
+      var pb = $('#v481p_' + k, f), items = prev ? prev.items.filter(function (c) { return v481Dom(c) === k; }) : [];
+      if (pb) {
+        if (items.length && pb.getAttribute('data-for') !== prev.date + items.join()) {
+          pb.setAttribute('data-for', prev.date + items.join());
+          pb.innerHTML = items.map(function (c) { return '<div class="v481pv">上次 ' + esc(prev.date.slice(5)) + '：' + esc(v481Txt(c)) + ' <span class="chips">' +
+            chip('scrprev_' + c, 'STILL', B.prev.STILL, f._scrPrev[c] === 'STILL', 'radio') + chip('scrprev_' + c, 'BETTER', B.prev.BETTER, f._scrPrev[c] === 'BETTER', 'radio') + '</span></div>'; }).join('');
+        }
+        pb.classList.toggle('hidden', !items.length);
+      }
+      // W-05：每個勾選細項之處理方式
+      var pl = $('#v481pl_' + k, f); if (!pl) return;
+      var iss = v481Issues(f).filter(function (c) { return v481Dom(c) === k; });
+      // 結構只在細項組合改變時重建（避免點選時重繪使 change 事件失落）；狀態以 class 切換
+      var key = iss.join(',');
+      if (pl._h !== key) {
+        pl._h = key;
+        pl.innerHTML = iss.map(function (c) {
+          if (c === 'P24') return '<div class="v481pr"><b>' + esc(v481Txt(c)) + '</b>：處理方式固定為「轉介」，須在「跨職類需求與轉介」建立轉介（醫師、臨床心理師或社工師）。</div>';
+          var a = radio(f, 'scrpa_' + c), w = radio(f, 'scrpw_' + c);
+          return '<div class="v481pr" data-field="scrpa_' + esc(c) + '" data-c="' + esc(c) + '"><b>' + esc(v481Txt(c)) + '</b> 這次怎麼處理：<span class="chips">' +
+            Object.keys(B.plan).map(function (p) { return chip('scrpa_' + c, p, B.plan[p], a === p, 'radio'); }).join('') + '</span>' +
+            '<div class="chips v481w hidden">理由：' + Object.keys(B.why).map(function (p) { return chip('scrpw_' + c, p, B.why[p], w === p, 'radio'); }).join('') + '</div></div>';
+        }).join('');
+      }
+      $$('.v481pr[data-c]', pl).forEach(function (row) {
+        var c = row.getAttribute('data-c'), a = radio(f, 'scrpa_' + c);
+        row.classList.toggle('v481need', !a || (a === 'NONE' && !radio(f, 'scrpw_' + c)));
+        $('.v481w', row).classList.toggle('hidden', a !== 'NONE');
+      });
+    });
+    // W-06：教回未答對 ≥1 或提示後答對 ≥2，而理解列非「有困難」
+    var tbv = $$('input[name^="tb_"]:checked', f).map(function (x) { return x.value; }), nN = tbv.filter(function (v) { return v === 'N'; }).length, nP = tbv.filter(function (v) { return v === 'P'; }).length;
+    var tbb = $('#v481tb', f), showTb = (nN >= 1 || nP >= 2) && radio(f, 'scr_LIT') !== 'Y' && !f._tbDismiss;
+    if (tbb) {
+      tbb.innerHTML = showTb ? '教回結果（未答對 ' + nN + '、提示後答對 ' + nP + '）顯示理解可能有困難，要更新全人快篩「理解與健康識能」嗎？ ' +
+        '<button type="button" class="btn small ghost" data-v481tb="P22">聽不懂或記不住→' + esc(v481Txt('P22')) + '</button> <button type="button" class="btn small ghost" data-v481tb="P23">觀念錯誤→' + esc(v481Txt('P23')) + '</button> <button type="button" class="btn small ghost" data-v481tb="no">不需要</button>' : '';
+      tbb.classList.toggle('hidden', !showTb);
+    }
+    // W-07：收尾摘要
+    var sum = $('#v481sum', f), all = v481Issues(f), miss = v481Missing(f);
+    if (sum) {
+      sum.innerHTML = all.length ? '全人快篩發現 ' + all.length + ' 項' + (miss.length ? '，尚未決定處理方式 ' + miss.length + ' 項：' + esc(miss.map(v481Txt).join('、')) + ' <button type="button" class="btn small ghost" id="v481go">回到快篩</button>' : '，皆已決定處理方式。') : '';
+      sum.className = 'msg ' + (miss.length ? 'warn' : 'info') + (all.length ? '' : ' hidden');
+    }
+  }
+  /** W-15 線索名稱（快速記錄送出前提示用） */
+  function v481ClueNames(f) {
+    var C = v481Clues(f), n = [];
+    Object.keys(C).forEach(function (k) { C[k].forEach(function (c) { var t = { swal: '吞藥困難', dev: '裝置步驟未做到', M08: '未自我監測', M03: '漏服', M03m: '', cg: '照顧者指導', cg2: '', M09: '食物或酒精併用', M05: '多處取藥', otc: '院外藥或保健品', poly: '用藥 ≥5 項', tr: '住院或出院前' }[c.k]; if (t && n.indexOf(t) < 0) n.push(t); }); });
+    return n;
+  }
+  /** W-07 送出時提醒一次未決定處理方式；W-15 快速記錄有線索時提示可改用完整照護（皆不強制） */
+  function v481SubmitCheck(f, e) {
+    if (!f._v481 || !v48Complete(f)) return;
+    var quick = f.classList.contains('v46q');
+    if (quick && !f._clueWarned) {
+      var nm = v481ClueNames(f); if (!nm.length) return;
+      e.preventDefault(); e.stopImmediatePropagation(); f._clueWarned = 1;
+      ask('有 ' + nm.length + ' 個全人線索（' + nm.join('、') + '），可改用完整照護做全人快篩。', '改用完整照護', '直接送出', true).then(function (y) {
+        if (y) { var r = $('input[name=v46mode][value=FULL]', f); if (r) { r.checked = true; syncChip(r); } v46Mode(f, 'FULL'); v46Set(f, 3); var s3 = $('#scrCard', f); if (s3) s3.scrollIntoView({ block: 'start' }); return; }
+        f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true }));
+      });
+      return;
+    }
+    if (quick || f._scrWarned) return;
+    var miss = v481Missing(f); if (!miss.length) return;
+    e.preventDefault(); e.stopImmediatePropagation(); f._scrWarned = 1;
+    ask('全人快篩有 ' + miss.length + ' 項發現尚未決定處理方式：' + miss.map(v481Txt).join('、') + '。要先回去決定嗎？', '回去決定', '直接送出', true).then(function (back) {
+      if (back) { v46Set(f, 3); var p = $('.v481need', f); if (p) { p.scrollIntoView({ block: 'center' }); var i = $('input', p); if (i) i.focus(); } return; }
+      f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
+  }
+  var __enh481 = v46Enhance;
+  v46Enhance = function (f) { __enh481(f); if (v481()) { v481Enhance(f); v481Paint(f); } };
+  var __upd481 = updateProgress;
+  updateProgress = function (f) { __upd481(f); if (f && f._v481) v481Paint(f); };
+  var __col481 = collect;
+  collect = function (f, sig) {
+    var r = __col481(f, sig);
+    if (f && f._v481) {
+      r.v481 = true;
+      var plan = {}; v481Issues(f).forEach(function (c) { var a = c === 'P24' ? 'REF' : radio(f, 'scrpa_' + c); if (a) plan[c] = { a: a, why: radio(f, 'scrpw_' + c) }; });
+      r.scrPlan = plan;
+      r.scrClue = Object.keys(f._scrClue || {}).filter(function (c) { return (r.issues || []).indexOf(c) >= 0; });
+      r.scrPrev = {}; Object.keys(f._scrPrev || {}).forEach(function (c) { if (f._scrPrev[c]) r.scrPrev[c] = f._scrPrev[c]; });
+      r.giver = radio(f, 'giver');
+    }
+    return r;
+  };
   start();
 })();
