@@ -596,3 +596,6 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 .v481w { margin-top: 4px; }
 .v481w.hidden { display: none; }
 .v481giver { margin: 4px 0 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* v4.9：類別通則標示（非品項層，尚未逐藥核對） */
+.tag.v49gen { background: var(--surface-2, #f1f3f5); color: #5b6670; border-color: #c9d1d8; }

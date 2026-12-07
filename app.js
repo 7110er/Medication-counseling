@@ -383,7 +383,9 @@
     q = q.trim().toLowerCase();
     if (q.length < 2) return [];
     var out = [];
+    S.injHidden = 0;
     (S.boot.drugs || []).forEach(function (d) {
+      if (d[12] === 1) { var hq = (d[0] + ' ' + d[1] + ' ' + d[2] + ' ' + d[5] + ' ' + d[6]).toLowerCase(); if (hq.indexOf(q) >= 0) S.injHidden++; return; } // v4.9：針劑暫不納入搜尋
       var code = d[0].toLowerCase(), brand = d[1].toLowerCase(), ing = d[2].toLowerCase(), bs = d[5].toLowerCase(), gs = d[6].toLowerCase();
       var s = 0;
       if (code === q || bs === q || gs === q) s = 100;
@@ -421,7 +423,7 @@
   function cardHtml(c) {
     var fields = FIELD_LABEL.filter(function (f) { return c.fields[f[0]]; }).map(function (f) {
       var x = c.fields[f[0]];
-      return '<div class="cf"><div class="cfh">' + esc(f[1]) + ' <span class="note">（' + esc(x.layer) + '）</span>' +
+      return '<div class="cf"><div class="cfh">' + esc(f[1]) + (x.general ? ' <span class="tag v49gen" title="來源：' + esc(x.layer) + '">類別通則，尚未逐藥核對</span>' : ' <span class="note">（' + esc(x.layer) + '）</span>') +
         (x.draft ? ' <span class="tag">尚未審定，僅供參考</span>' : '') + '</div><div class="pre">' + esc(x.text) + '</div></div>';
     }).join('');
     var dv = c.deviceDetail;
@@ -446,6 +448,7 @@
       (packs ? '<div class="packs">' + packs + '</div>' : '') +
       (!c.active ? '<div class="msg err">此品項已於藥品手冊停用</div>' : '') + staffBox + tb +
       (fields || dvHtml ? dvHtml + fields : '<div class="msg info">此品項尚無已審定內容。請依仿單與醫囑說明，並可於控制台補寫。</div>') +
+      (c.filtered ? '<p class="note">已隱藏 ' + c.filtered + ' 句與本品途徑不符或屬審稿註記之類別文字（內容稽核分頁可查）。</p>' : '') +
       '<p class="note">內容依藥品類別（ATC）沿用；尚未審定的內容僅供人員參考，不會出現在病人版摘要。本平台不做交互作用檢查。</p>';
   }
   function showCard(code) {
@@ -581,7 +584,7 @@
   /** v2.4 U1：空結果說明（查無／資料未匯入） */
   function emptySearchHtml(v) {
     if (!(S.boot.drugs || []).length) return '<div class="msg err">藥品資料尚未匯入，藥品搜尋暫停。請通知管理者（首頁狀態條有修復步驟）。</div>';
-    return '<div class="empty">查無「' + esc(v) + '」：請確認拼字、改用成分或院內藥品代碼；病歷號需 4 位以上數字。已停用品項不會出現。</div>';
+    return '<div class="empty">查無「' + esc(v) + '」：請確認拼字、改用成分或院內藥品代碼；病歷號需 4 位以上數字。已停用品項不會出現。' + (S.injHidden ? '另有 ' + S.injHidden + ' 項注射劑符合，依藥劑科設定暫不納入搜尋（自行注射筆型不受影響）。' : '') + '</div>';
   }
 
   function startRecord(pre) {
@@ -3371,7 +3374,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '4.8.1'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '4.9.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
