@@ -14,6 +14,7 @@
 <header class="top">
   <h1 id="appName">疾病全人照護平台</h1>
   <div class="who" id="who"></div>
+  <div class="sessnote hidden" id="sessNote" role="status" aria-live="polite"></div>
 </header>
 <nav class="tabs hidden" id="tabs">
   <a href="#home" data-v="home">首頁</a>
@@ -30,11 +31,17 @@
       <p class="note">請以授權名單內的 Google 帳號登入（同仁電聯登錄之電子郵件）。不在名單或登入失敗，請聯絡藥劑科平台管理者。</p>
       <div id="gsiBtn" style="display:flex;justify-content:center;margin:16px 0"></div>
       <div id="loginMsg"></div>
+      <p class="note">共用電腦用完請按登出。</p>
     </div>
+  </div>
+  <div class="relogin hidden" id="relogin" role="alertdialog" aria-labelledby="reloginMsg">
+    <div id="reloginMsg" class="msg err"></div>
+    <div id="reloginBtn"></div>
+    <div class="note">重新登入後畫面與未送出內容保留，可直接續填；換成其他帳號登入時，未送出內容會清除。</div>
   </div>
   <div id="view" tabindex="-1"></div>
   <div id="printArea"></div>
 </main>
-<script src="app.js?v=4.7.0"></script>
+<script src="app.js?v=4.8.0"></script>
 </body>
 </html>

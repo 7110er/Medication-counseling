@@ -575,3 +575,10 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 #tasks .orow.v47pend .otext::after { content: "待判定"; margin-left: 6px; font-size: var(--fs-xs); color: var(--warn); border: 1px solid var(--warn-line); border-radius: var(--r-sm); padding: 0 4px; }
 #tasks .v47why { flex-basis: 100%; color: var(--warn); }
 .foot-ver { white-space: nowrap; }
+
+/* v4.8 L-03／L-04：重新登入橫條（畫面保留）、工作階段提醒 */
+.relogin { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--surface); border-bottom: 2px solid var(--bad-line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,.12)); }
+.relogin.hidden { display: none; }
+.relogin .note { flex-basis: 100%; }
+.sessnote { font-size: var(--fs-xs); color: var(--warn); background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: var(--r-sm); padding: 2px 8px; }
+.sessnote.hidden { display: none; }

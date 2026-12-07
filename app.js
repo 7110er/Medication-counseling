@@ -28,7 +28,10 @@
       // v3.4 W55：同一台電腦 1 小時內開新分頁不必重新登入（只存 Google 簽發的登入憑證與到期時間，不存病人資料）
       try { localStorage.removeItem('hcp_tok'); } catch (e) { /* ignore */ } // v4.6 D10：登入憑證不存 localStorage
       // v4.6.3（Sean 2026-12-07 同意）：憑證存 sessionStorage，同一分頁重新整理免重登；關閉分頁即失效，新分頁須重新登入
-      try { var tk = JSON.parse(sessionStorage.getItem('hcp_tok') || 'null'); if (tk && tk.exp > Date.now() + 120000) onCredential({ credential: tk.t, cached: true }); } catch (e) { /* 無法使用儲存空間時照常登入 */ }
+      // v4.8 L-01：存平台工作階段（hs1.）；到期與否由後端判定（L-05），前端只在明顯過期時不送
+      try { var tk = JSON.parse(sessionStorage.getItem('hcp_tok') || 'null');
+        if (tk && tk.t && (/^hs1\./.test(tk.t) ? true : tk.exp > Date.now() + 120000)) { if (tk.ax) { S.ax = tk.ax; S.ix = tk.ix; } onCredential({ credential: tk.t, cached: true }); } } catch (e) { /* 無法使用儲存空間時照常登入 */ }
+      try { if (sessionStorage.getItem('hcp_switch')) { sessionStorage.removeItem('hcp_switch'); setTimeout(function () { toast('已換人登入，前一位的未送出內容已清除', 'err'); }, 1500); } } catch (e) { /* ignore */ }
     }).catch(function () { showLoginMsg('無法讀取 config.json', 'err'); });
   }
   function waitGsi(n) {
@@ -43,12 +46,13 @@
   }
   function onCredential(resp) {
     if (S.boot && S.token === resp.credential) return;
+    if (S.boot && S.relogin) return v48Relogin(resp.credential); // v4.8 L-03：畫面保留的重新登入
     S.token = resp.credential;
     try {
       var p = JSON.parse(atob(S.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       S.tokenExp = (p.exp || 0) * 1000;
     } catch (e) { S.tokenExp = Date.now() + 3000 * 1000; }
-    try { sessionStorage.setItem('hcp_tok', JSON.stringify({ t: S.token, exp: S.tokenExp })); } catch (e) { /* ignore */ }
+    if (!/^hs1\./.test(S.token)) { try { sessionStorage.setItem('hcp_tok', JSON.stringify({ t: S.token, exp: S.tokenExp })); } catch (e) { /* ignore */ } }
     var bc = null; try { bc = JSON.parse(localStorage.getItem('hcp_boot') || 'null'); } catch (e) { bc = null; }
     showLoginMsg(bc ? '驗證中…' : '驗證中…（第一次使用，正在載入藥品與疾病包資料）', 'info');
     api('bootstrap', { rev: bc && bc.rev }).then(function (b) {
@@ -61,11 +65,13 @@
       (b.drugs || []).forEach(function (d) { S.drugIdx[d[0]] = d; });
       $('#login').classList.add('hidden');
       $('#tabs').classList.remove('hidden');
-      $('#who').innerHTML = esc(b.user.name || b.user.email) + '<br>' + esc(b.user.role) + '｜' + esc(b.user.level) + ' <button type="button" class="linkbtn who-out" id="logout">登出</button>';
+      $('#who').innerHTML = esc(b.user.name || b.user.email) + '<br>' + esc(b.user.role) + '｜' + esc(b.user.level) + ' <button type="button" class="linkbtn who-out" id="logout" title="共用電腦用完請按登出">登出</button>';
+      S.email = b.user.email; S.idleMs = ((b.v48 && b.v48.idleMin) || 60) * 60000; v48Timer();
       $('#logout').addEventListener('click', function () {
         if (S.dirty && !window.__outOk) { ask('有未送出的紀錄，仍要登出？', '登出').then(function (y) { if (y) { window.__outOk = true; $('#logout').click(); } }); return; }
-        try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_mon'); } catch (e) { /* ignore */ }
+        try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_mon'); sessionStorage.removeItem('hcp_switch'); } catch (e) { /* ignore */ }
         try { google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
+        $('#view').innerHTML = ''; S.draftNode = null; // v4.8 L-06：登出即清畫面上的病人資料
         S.dirty = false; location.hash = ''; location.reload();
       });
       if (b.settings.locked) toast('系統維護中：目前無法新增或修改紀錄', 'err');
@@ -78,11 +84,63 @@
   function needRelogin(msg) {
     S.token = null;
     try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_mon'); } catch (e) { /* ignore */ }
+    if (S.boot) { // v4.8 L-03：不離開畫面，上方橫條重新登入
+      S.relogin = true;
+      $('#reloginMsg').textContent = (msg || '登入已逾時') + '：請重新登入，畫面與未送出內容都還在。';
+      $('#relogin').classList.remove('hidden');
+      try { if (window.google && !$('#reloginBtn').childNodes.length) google.accounts.id.renderButton($('#reloginBtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: 'zh-TW' }); } catch (e) { /* ignore */ }
+      $('#sessNote').classList.add('hidden');
+      if (window.google) google.accounts.id.prompt();
+      return;
+    }
     $('#login').classList.remove('hidden');
     $('#tabs').classList.add('hidden');
     $('#view').classList.add('hidden');
-    showLoginMsg(msg || '登入已逾時，請重新登入（未送出資料已保留在本頁記憶體）', 'err');
+    showLoginMsg(msg || '登入已逾時，請重新登入', 'err');
     if (window.google) google.accounts.id.prompt();
+  }
+  /** v4.8 L-03：重新登入。Email 相同 → 保留畫面續用；不同 → 清除未送出內容並重新載入（防共用電腦以他人身分送出） */
+  function v48Relogin(cred) {
+    S.token = cred;
+    $('#reloginMsg').textContent = '驗證中…';
+    api('session').then(function (d) {
+      if (String(d.email).toLowerCase() === String(S.email).toLowerCase()) {
+        S.relogin = false; $('#relogin').classList.add('hidden');
+        toast('已重新登入，可繼續操作（未送出內容已保留）');
+        return;
+      }
+      S.dirty = false; window.__outOk = true; S.draftNode = null; $('#view').innerHTML = '';
+      try { sessionStorage.setItem('hcp_switch', '1'); sessionStorage.removeItem('hcp_mon'); } catch (e) { /* ignore */ }
+      location.hash = ''; location.reload();
+    }).catch(function (e) { S.token = null; $('#reloginMsg').textContent = '重新登入失敗：' + e.message; });
+  }
+  /** v4.8：存工作階段；S.ax 絕對到期、S.ix 閒置到期（伺服器時間） */
+  function v48SetSess(s) {
+    if (!s) return;
+    if (s.t) S.token = s.t;
+    if (s.ax) S.ax = s.ax; if (s.ix) S.ix = s.ix;
+    if (/^hs1\./.test(S.token || '')) { try { sessionStorage.setItem('hcp_tok', JSON.stringify({ t: S.token, ax: S.ax, ix: S.ix })); } catch (e) { /* ignore */ } }
+  }
+  function v48Now() { return Date.now() + (S.skew || 0); }
+  /** L-04：到期前提醒；閒置前 5 分鐘提醒；有操作時續期（填表不呼叫後端也算活動） */
+  function v48Timer() {
+    if (S.sessTimer) return;
+    ['pointerdown', 'keydown', 'input'].forEach(function (ev) { document.addEventListener(ev, function () { S.act = Date.now(); }, true); });
+    S.act = Date.now(); S.lastPing = 0;
+    S.sessTimer = setInterval(v48Tick, 30000);
+  }
+  function v48Tick() {
+    if (!S.boot || S.relogin || !S.ax || !/^hs1\./.test(S.token || '')) return;
+    var now = v48Now(), note = $('#sessNote'), idle = S.idleMs || 3600000, la = S.ix - idle;
+    if (now > S.ix || now > S.ax) { needRelogin(now > S.ax ? '已達登入時限' : '閒置逾時'); return; }
+    if (S.act > S.lastPing && now - la > 5 * 60000 && !S.pinging) { // 有操作且距上次後端活動 >5 分 → 續期
+      S.pinging = true; S.lastPing = Date.now();
+      api('ping').then(function () { S.pinging = false; }, function () { S.pinging = false; });
+    }
+    var t = '';
+    if (S.ax - now < 10 * 60000) t = '將於 ' + new Date(S.ax - (S.skew || 0)).toTimeString().slice(0, 5) + ' 需重新登入（登入時限）';
+    else if (S.ix - now < 5 * 60000) t = (Math.max(1, Math.round((S.ix - now) / 60000))) + ' 分鐘未操作將需重新登入，任一操作即可延長';
+    note.textContent = t; note.classList.toggle('hidden', !t);
   }
 
   /* ---------- v3.4 W52 無障礙：label.f 與欄位關聯、必填可被程式判讀；W53 聚焦欄位不被底部送出列遮住 ---------- */
@@ -138,16 +196,14 @@
 
   /* ---------- 後端呼叫 ---------- */
   function api(action, payload) {
-    if (S.token && S.tokenExp && Date.now() > S.tokenExp - 30000) {
-      needRelogin();
-      return Promise.reject(new Error('登入已逾時，請重新登入'));
-    }
+    if (!S.token && S.boot) { needRelogin(); return Promise.reject(new Error('請先重新登入（畫面上方）')); } // v4.8：到期判定以後端為準（L-05）
     return fetch(S.cfg.apiUrl, {
       method: 'POST', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, idToken: S.token, payload: payload || {} })
     }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.ok) { $('#view').classList.remove('hidden'); return j.data; }
+      if (j.now) S.skew = j.now - Date.now();
+      if (j.ok) { if (j.sess) v48SetSess(j.sess); $('#view').classList.remove('hidden'); return j.data; }
       if (j.status === 401) needRelogin(j.error && j.error.message);
       var err = new Error((j.error && j.error.message) || '發生錯誤');
       err.status = j.status; err.code = j.error && j.error.code;
@@ -1649,7 +1705,8 @@
   function showAttachment(qid) {
     var m = modal('<div class="empty">載入附件中…</div>');
     api('attachment', { qid: qid, n: 1 }).then(function (a) {
-      if (a.link) m.body.innerHTML = '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">開啟附件</a>';
+      if (a.link && /^https:\/\//i.test(a.link)) m.body.innerHTML = '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">開啟附件</a>';
+      else if (!/^[A-Za-z0-9+/=\s]*$/.test(String(a.data || ''))) m.body.textContent = '附件格式不符，無法顯示'; // v4.8 L-01：插入 HTML 前驗證 base64
       else if (/^image\//.test(a.mime)) m.body.innerHTML = '<img alt="' + esc(a.name) + '" src="data:' + esc(a.mime) + ';base64,' + a.data + '">';
       else m.body.innerHTML = '<a download="' + esc(a.name) + '" href="data:' + esc(a.mime) + ';base64,' + a.data + '">下載 ' + esc(a.name) + '</a>';
     }).catch(function (e) { m.body.innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
@@ -3314,7 +3371,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '4.7.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '4.8.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
