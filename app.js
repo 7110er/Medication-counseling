@@ -26,7 +26,9 @@
       if (cfg.appName) { $('#appName').textContent = cfg.appName; document.title = cfg.appName; }
       waitGsi(0);
       // v3.4 W55：同一台電腦 1 小時內開新分頁不必重新登入（只存 Google 簽發的登入憑證與到期時間，不存病人資料）
-      try { localStorage.removeItem('hcp_tok'); } catch (e) { /* ignore */ } // v4.6 D10：登入憑證只存記憶體；重新整理以 Google 自動登入取得新憑證
+      try { localStorage.removeItem('hcp_tok'); } catch (e) { /* ignore */ } // v4.6 D10：登入憑證不存 localStorage
+      // v4.6.3（Sean 2026-12-07 同意）：憑證存 sessionStorage，同一分頁重新整理免重登；關閉分頁即失效，新分頁須重新登入
+      try { var tk = JSON.parse(sessionStorage.getItem('hcp_tok') || 'null'); if (tk && tk.exp > Date.now() + 120000) onCredential({ credential: tk.t, cached: true }); } catch (e) { /* 無法使用儲存空間時照常登入 */ }
     }).catch(function () { showLoginMsg('無法讀取 config.json', 'err'); });
   }
   function waitGsi(n) {
@@ -46,6 +48,7 @@
       var p = JSON.parse(atob(S.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       S.tokenExp = (p.exp || 0) * 1000;
     } catch (e) { S.tokenExp = Date.now() + 3000 * 1000; }
+    try { sessionStorage.setItem('hcp_tok', JSON.stringify({ t: S.token, exp: S.tokenExp })); } catch (e) { /* ignore */ }
     var bc = null; try { bc = JSON.parse(localStorage.getItem('hcp_boot') || 'null'); } catch (e) { bc = null; }
     showLoginMsg(bc ? '驗證中…' : '驗證中…（第一次使用，正在載入藥品與疾病包資料）', 'info');
     api('bootstrap', { rev: bc && bc.rev }).then(function (b) {
@@ -60,7 +63,7 @@
       $('#who').innerHTML = esc(b.user.name || b.user.email) + '<br>' + esc(b.user.role) + '｜' + esc(b.user.level) + ' <button type="button" class="linkbtn who-out" id="logout">登出</button>';
       $('#logout').addEventListener('click', function () {
         if (S.dirty && !window.__outOk) { ask('有未送出的紀錄，仍要登出？', '登出').then(function (y) { if (y) { window.__outOk = true; $('#logout').click(); } }); return; }
-        try { localStorage.removeItem('hcp_tok'); } catch (e) { /* ignore */ }
+        try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); } catch (e) { /* ignore */ }
         try { google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
         S.dirty = false; location.hash = ''; location.reload();
       });
@@ -68,12 +71,12 @@
       route();
       if (!PERF.boot && window.performance) PERF.boot = performance.now();
       if (currentView() !== 'home') refreshTaskBadge(); // 首頁已一次取回待辦
-    }).catch(function (e) { showLoginMsg(e.message, 'err'); S.token = null; try { localStorage.removeItem('hcp_tok'); } catch (e2) { /* ignore */ } });
+    }).catch(function (e) { showLoginMsg(e.message, 'err'); S.token = null; try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); } catch (e2) { /* ignore */ } });
   }
   function showLoginMsg(t, kind) { $('#loginMsg').innerHTML = '<div class="msg ' + (kind || 'info') + '">' + esc(t) + '</div>'; }
   function needRelogin(msg) {
     S.token = null;
-    try { localStorage.removeItem('hcp_tok'); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); } catch (e) { /* ignore */ }
     $('#login').classList.remove('hidden');
     $('#tabs').classList.add('hidden');
     $('#view').classList.add('hidden');
