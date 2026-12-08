@@ -3704,9 +3704,9 @@
   }
   function v50DispRow(x, M, pre) {
     pre = pre || 'v50';
-    return '<div class="orow v50d" data-id="' + esc(x.id) + '"><span class="otext"><span class="tag">' + esc(x.srcText) + '</span> ' + esc(x.text) +
+    return '<div class="orow v50d" data-id="' + esc(x.id) + '" data-src="' + esc(x.src) + '" data-code="' + esc(x.code) + '"><span class="otext"><span class="tag">' + esc(x.srcText) + '</span> ' + esc(x.text) +
       (x.long ? ' <span class="tag bad">久未解決，建議轉臨床藥師或醫師</span>' : '') + (x.backfill ? ' <span class="tag">回填</span>' : '') +
-      (x.src === 'BEH' ? '<div class="note">仍持續→選「仍存在」；已改善→選「已解決」</div>' : '') + '</span>' +
+      (x.src === 'BEH' ? '<div class="note">仍持續→選「仍存在」；已改善→選「已解決」</div>' : '') + (x.src === 'TB' ? '<div class="note v50tbok hidden">本次教回此項已答對，可選「已解決」</div>' : '') + '</span>' +
       '<span><select name="' + pre + 'd_' + esc(x.id) + '" aria-label="處置">' + v50Opt(M.st, '', '選擇處置') + '</select> ' +
       '<select name="' + pre + 'w_' + esc(x.id) + '" class="hidden" aria-label="未處理理由">' + v50Opt(M.skip, '', '未處理理由') + '</select>' +
       '<input type="text" class="hidden v50nx" data-v50dn="' + esc(x.id) + '" maxlength="60" value="' + esc(x.next || '') + '" aria-label="下次要做"></span></div>';
@@ -3794,6 +3794,7 @@
       }
     }
     v50DispSync($('#v50Disp', f));
+    $$('#v50Disp .v50d[data-src="TB"]', f).forEach(function (row) { var h = $('.v50tbok', row); if (h) h.classList.toggle('hidden', radio(f, 'tb_' + row.getAttribute('data-code')) !== 'Y'); });
     var cands = f._v50.cands || [], nMan = $$('#v50Man .v50m', f).length;
     var sig = cands.map(function (x) { return x.key; }).join(',') + '#' + nMan;
     if (sig !== f._v50.sig) {
