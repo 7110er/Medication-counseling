@@ -440,14 +440,18 @@
     var upper = (c.staff || []).filter(function (x) { return !own[x.layer]; });
     var staff = (c.staff || []).filter(function (x) { return own[x.layer]; }).map(staffOne).join('') +
       (upper.length ? '<details class="upper" open><summary>上層類別要點（非本品專屬，' + upper.length + ' 則）</summary>' + upper.map(staffOne).join('') + '</details>' : '');
-    var staffBox = (staff || conds || c.dataIssue) ? '<details class="staffbox" open><summary>人員核對要點（不給病人）</summary>' +
-      (c.dataIssue ? '<div class="msg warn">藥品手冊資料疑義：' + esc(c.dataIssue) + '</div>' : '') + staff +
+    // v4.9.1：品項層 AI 初稿（只給人員；尚未拆入病人欄位）
+    var draftHtml = c.itemDraft ? '<div class="cfh">品項層初稿 <span class="tag">尚未拆入病人欄位</span></div><div class="pre">' + esc(c.itemDraft.text) + '</div>' +
+      (c.itemDraft.src ? '<details class="upper"><summary>初稿來源與藥師判定</summary><div class="pre note">' + esc(c.itemDraft.src) + '</div></details>' : '') : '';
+    var staffBox = (staff || conds || c.dataIssue || draftHtml) ? '<details class="staffbox" open><summary>人員核對要點（不給病人）</summary>' +
+      (c.dataIssue ? '<div class="msg warn">藥品手冊資料疑義：' + esc(c.dataIssue) + '</div>' : '') + draftHtml + staff +
       (conds ? '<div class="cfh">面向對照條件</div><ul class="hint">' + conds + '</ul>' : '') + '</details>' : '';
     var tb = c.teachback ? '<div class="msg info">回教問句：' + esc(c.teachback) + '</div>' : '';
     return '<h2>' + esc(c.brand) + ' <span class="note">' + esc(c.code) + '</span></h2><div class="note">' + esc(c.ing) + '｜' + esc(c.atc) + '</div>' +
       (packs ? '<div class="packs">' + packs + '</div>' : '') +
-      (!c.active ? '<div class="msg err">此品項已於藥品手冊停用</div>' : '') + staffBox + tb +
-      (fields || dvHtml ? dvHtml + fields : '<div class="msg info">此品項尚無已審定內容。請依仿單與醫囑說明，並可於控制台補寫。</div>') +
+      (!c.active ? '<div class="msg err">此品項已於藥品手冊停用</div>' : '') +
+      (c.byStaff ? '<div class="msg info">本品由醫護人員給藥：不顯示自行使用的用法、漏服、保存說明；請說明給藥後注意事項。</div>' : '') + staffBox + tb +
+      (fields || dvHtml ? dvHtml + fields : '<div class="msg info">' + (c.injNameOnly ? '本品項內容尚未核對，請依藥師說明。' : '此品項尚無已審定內容。請依仿單與醫囑說明，並可於控制台補寫。') + '</div>') +
       (c.filtered ? '<p class="note">已隱藏 ' + c.filtered + ' 句與本品途徑不符或屬審稿註記之類別文字（內容稽核分頁可查）。</p>' : '') +
       '<p class="note">內容依藥品類別（ATC）沿用；尚未審定的內容僅供人員參考，不會出現在病人版摘要。本平台不做交互作用檢查。</p>';
   }
@@ -3374,7 +3378,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '4.9.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '4.9.1'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
