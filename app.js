@@ -3386,7 +3386,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '4.9.3'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.1.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -3942,5 +3942,238 @@
   }
   var __vr501 = viewRecord;
   viewRecord = function (view) { __vr501(view); var f = $('#recForm', view); if (f && S.boot.v501 && S.boot.v501.on) v501Attach(f); };
+  /* ---------- v5.1：病人優先、用藥安全五項、用藥整合核對、逐藥六要素、病人用藥清單、追問防呆（施工建議書 v2 階段 1，Sean 2026-12-08 簽核） ---------- */
+  function v51() { return !!(S.boot && S.boot.v51 && S.boot.v51.on); }
+  var V51_PHI = /[A-Za-z][12]\d{8}|09\d{2}-?\d{3}-?\d{3}|\d{7,}/;
+  function v51Chips(name, arr, type, sel) { return arr.map(function (x) { return chip(name, x[0], x[1], (sel || []).indexOf(x[0]) >= 0, type); }).join(''); }
+  function v51Age(f) { return parseInt(f.age && f.age.value, 10); }
+  function v51Must(f, c) { var x = f._v51d[c] || {}, d = drug(c); return x.st === 'NEW' || x.st === 'ADJ' || !!(d && d.ha); }
+  function v51Enhance(f) {
+    var B = S.boot.v51; f._v51d = {}; f._v51alg = 0;
+    var a = document.createElement('div'); a.className = 'card v51'; a.id = 'v51Pri'; a.setAttribute('data-v46s', '2');
+    a.innerHTML = '<h2>病人最在意的事</h2>' +
+      '<div data-field="v51pri"><label class="f">今天最想弄清楚或最擔心的是？ <span class="req">*</span></label><div class="chips">' + v51Chips('v51pri', B.pri, 'radio') + '</div>' +
+      '<input type="text" name="v51pritext" maxlength="20" placeholder="病人的話（選填，20 字內）"><div class="hint">先處理病人最在意的事；說明區題目依此優先。交班卡首行會顯示。</div></div>' +
+      '<div data-field="v51con"><label class="f">用藥顧慮或障礙 <span class="req">*</span> <span class="note">（可複選；有則列入殘存問題）</span></label><div class="chips">' + v51Chips('v51con', B.con) + '</div></div>' +
+      '<div data-field="v51lang"><label class="f">溝通需求 <span class="note">（選填）</span></label><div class="chips">' + v51Chips('v51lang', B.lang) + '</div></div>';
+    var b = document.createElement('div'); b.className = 'card v51'; b.id = 'v51Safe'; b.setAttribute('data-v46s', '1');
+    b.innerHTML = '<h2>用藥安全與整合核對</h2><div id="v51Last" class="note"></div>' +
+      '<div data-field="v51alg"><label class="f">過敏與不耐受 <span class="req">*</span></label><div class="chips">' +
+        chip('v51alg', 'NONE', '無已知過敏或不耐受', false, 'radio') + chip('v51alg', 'HAS', '有', false, 'radio') + chip('v51alg', 'UNK', '未能確認', false, 'radio') + '</div>' +
+        '<div id="v51AlgList" class="hidden"></div><button type="button" class="btn small ghost hidden" id="v51AlgAdd">＋再一筆</button></div>' +
+      '<div class="orow" data-field="v51renal"><span class="otext">腎功能：已依腎功能核對劑量 <span class="req">*</span><div class="note">公式依品項仿單（CrCl 或 eGFR）</div></span><span class="seg3">' +
+        chip('v51renal', 'OK', '已核對', false, 'radio') + chip('v51renal', 'NA', '不需要（腎功能正常或無需調整）', false, 'radio') + chip('v51renal', 'NO', '未能核對', false, 'radio') + '</span></div>' +
+      '<div class="orow" data-field="v51hep"><span class="otext">肝功能：已依肝功能核對劑量 <span class="note">（選填；觸發條件待定義）</span></span><span class="seg3">' +
+        chip('v51hep', 'OK', '已核對', false, 'radio') + chip('v51hep', 'NA', '不需要', false, 'radio') + chip('v51hep', 'NO', '未能核對', false, 'radio') + '</span></div>' +
+      '<div class="orow hidden" data-field="v51preg" id="v51PregBox"><span class="otext">懷孕／哺乳（12–55 歲） <span class="req">*</span><div class="note">致畸藥依品項仿單說明避孕方式與停藥後避孕期</div></span><span class="seg3">' +
+        chip('v51preg', 'NO', '否', false, 'radio') + chip('v51preg', 'PREG', '懷孕中', false, 'radio') + chip('v51preg', 'LACT', '哺乳中', false, 'radio') + chip('v51preg', 'PLAN', '計畫懷孕', false, 'radio') + chip('v51preg', 'NA', '不適用（男性等）', false, 'radio') + '</span></div>' +
+      '<div class="orow hidden" data-field="v51route" id="v51RouteBox"><span class="otext">吞嚥與給藥途徑 <span class="req">*</span></span><span class="seg3">' +
+        chip('v51route', 'OK', '可整顆吞', false, 'radio') + chip('v51route', 'SWAL', '吞嚥困難', false, 'radio') + chip('v51route', 'TUBE', '管灌', false, 'radio') + chip('v51route', 'NA', '不適用（非口服）', false, 'radio') + '</span></div>' +
+      '<div id="v51VacBox" data-field="v51vac" class="hidden"></div>' +
+      '<div data-field="v51chk" id="v51ChkBox"><label class="f">重複用藥／交互作用查核 <span class="req">*</span> <span class="note">（本平台不做交互作用檢查；記錄醫令系統或健保雲端藥歷查核結果）</span></label><div class="chips">' +
+        chip('v51chk', 'NONE', '已查，無', false, 'radio') + chip('v51chk', 'FOUND', '已查，有', false, 'radio') + chip('v51chk', 'NOT', '未查', false, 'radio') + '</div>' +
+        '<div id="v51ChkSrc" class="hidden sub-q"><span class="note">查核來源：</span>' + chip('v51chksrc', 'HIS', 'HIS 醫令系統') + chip('v51chksrc', 'NHI', '健保雲端藥歷（跨院）') + '</div>' +
+        '<div id="v51ChkNote" class="hidden sub-q"><input type="text" name="v51chknote" maxlength="40" placeholder="查有之說明（40 字內，列入殘存問題）"></div>' +
+        '<div id="v51ChkWhy" class="hidden sub-q"><select name="v51chkwhy"><option value="">未查理由</option>' + B.chkWhy.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div data-field="v51comm" id="v51CommBox" class="hidden"><label class="f">多重用藥加強溝通 <span class="req">*</span> <span class="note">（長期用藥 ≥5 項，至少一項）</span></label><div class="chips">' + v51Chips('v51comm', B.comm) + '</div></div>' +
+      '<div class="v51sec"><button type="button" class="btn small ghost" id="v51Print">列印給病人的用藥清單</button> <span class="note" id="v51PrintNote">依本次已加入藥品；不含病歷號</span></div>';
+    var open2 = $('[data-v46s="2"]', f), drugCard = f.dq.closest('.card');
+    f.insertBefore(a, open2 || drugCard.nextSibling);
+    drugCard.parentNode.insertBefore(b, drugCard.nextSibling);
+    $('#drugList', f).setAttribute('data-field', 'v51drug');
+    f.addEventListener('change', function (e) {
+      var n = e.target.name || '';
+      if (!/^v51/.test(n)) return;
+      if (n === 'v51con' && e.target.checked) { // 「無」互斥
+        $$('input[name=v51con]', f).forEach(function (x) { if (x !== e.target && (e.target.value === 'NONE' || x.value === 'NONE') && x.checked) { x.checked = false; syncChip(x); } });
+      }
+      if (n === 'v51alg') v51AlgSync(f);
+      if (/^v51(st|six|say)_/.test(n)) v51DrugRead(f);
+      updateProgress(f);
+    });
+    f.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.id === 'v51AlgAdd') { v51AlgRow(f); return; }
+      if (t.hasAttribute && t.hasAttribute('data-v51algrm')) { t.closest('.v51ar').remove(); updateProgress(f); return; }
+      if (t.id === 'v51Print') { v51Print(f); return; }
+      var one = t.closest && t.closest('[data-v51one]');
+      if (one) { var c = one.getAttribute('data-v51one'); $$('input[name="v51six_' + c + '"]', f).forEach(function (x) { if (!x.checked) { x.checked = true; syncChip(x); } }); v51DrugRead(f); f._v51d[c].one = true; updateProgress(f); return; }
+      var same = t.closest && t.closest('[data-v51same]');
+      if (same) { var c2 = same.getAttribute('data-v51same'); var x2 = $('input[name="v51st_' + c2 + '"][value=CONT]', f); if (x2) { x2.checked = true; syncChip(x2); } v51DrugRead(f); f._v51d[c2].same = true; updateProgress(f); }
+    });
+  }
+  function v51AlgRow(f) {
+    var i = f._v51alg++, B = S.boot.v51;
+    $('#v51AlgList', f).insertAdjacentHTML('beforeend', '<div class="orow v51ar"><input type="text" name="v51ad_' + i + '" maxlength="30" placeholder="藥品或成分">' +
+      '<select name="v51at_' + i + '"><option value="">過敏或不耐受</option><option value="ALG">過敏</option><option value="INT">不耐受</option></select>' +
+      '<select name="v51ax_' + i + '"><option value="">反應型態</option>' + B.rx.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+      '<input type="text" name="v51adt_' + i + '" maxlength="10" placeholder="發生年月（選填）"><button type="button" class="btn small ghost" data-v51algrm>移除</button></div>');
+  }
+  function v51AlgSync(f) {
+    var has = radio(f, 'v51alg') === 'HAS';
+    $('#v51AlgList', f).classList.toggle('hidden', !has); $('#v51AlgAdd', f).classList.toggle('hidden', !has);
+    if (has && !$$('.v51ar', f).length) v51AlgRow(f);
+  }
+  function v51DrugRead(f) {
+    (f._drugs || []).forEach(function (c) {
+      var o = f._v51d[c] = f._v51d[c] || {};
+      o.st = radio(f, 'v51st_' + c); o.six = vals(f, 'v51six_' + c); o.say = radio(f, 'v51say_' + c);
+      if (o.six.length < 6) o.one = false; if (o.st !== 'CONT') o.same = false;
+    });
+  }
+  function v51DrugRows(f) {
+    if (!f._v51d) return;
+    var B = S.boot.v51, last = S.last || {};
+    $$('#drugList .dsel', f).forEach(function (row) {
+      var btn = $('[data-rm]', row); if (!btn) return; var c = btn.getAttribute('data-rm'), o = f._v51d[c] = f._v51d[c] || {};
+      if (row.nextElementSibling && row.nextElementSibling.classList.contains('v51d')) row.nextElementSibling.remove();
+      var must = v51Must(f, c);
+      row.insertAdjacentHTML('afterend', '<div class="v51d" data-code="' + esc(c) + '">' +
+        '<div class="orow"><span class="otext">本次狀態 <span class="req">*</span></span><span class="seg3">' + B.dst.map(function (x) { return chip('v51st_' + c, x[0], x[1], o.st === x[0], 'radio'); }).join('') + '</span>' +
+        (last[c] ? '<button type="button" class="btn small ghost" data-v51same="' + esc(c) + '">與上次相同（續用）</button>' : '') + '</div>' +
+        '<div class="orow"><span class="otext">已說明' + (must ? ' <span class="req">*</span> <span class="note">新藥、調整或高警訊：六項皆需說明</span>' : ' <span class="note">（續用選填）</span>') + '</span><span class="chips">' +
+          B.six.map(function (x) { return chip('v51six_' + c, x[0], x[1], (o.six || []).indexOf(x[0]) >= 0); }).join('') + '</span>' +
+          '<button type="button" class="btn small ghost" data-v51one="' + esc(c) + '">六項皆已說明</button></div>' +
+        '<div class="orow"><span class="otext">病人能說出用藥要點' + (must ? ' <span class="req">*</span>' : '') + ' <span class="note">（與「已說明」分開記錄）</span></span><span class="seg3">' +
+          chip('v51say_' + c, 'Y', '答對', o.say === 'Y', 'radio') + chip('v51say_' + c, 'P', '提示後答對', o.say === 'P', 'radio') + chip('v51say_' + c, 'N', '未答對', o.say === 'N', 'radio') + chip('v51say_' + c, 'X', '未評估', o.say === 'X', 'radio') + '</span></div></div>');
+    });
+    var h = $('#respHint', f); if (h && f._drugs.length) h.textContent = '（空白時依勾選之六要素組成，例：已說明：藥名（名稱、用法…））';
+  }
+  function v51Sync(f) {
+    if (!f._v51d) return;
+    var B = S.boot.v51, age = v51Age(f), pk = f.pack.value, chronic = B.chronic.indexOf(pk) >= 0;
+    $('#v51PregBox', f).classList.toggle('hidden', !(age >= 12 && age <= 55));
+    $('#v51RouteBox', f).classList.toggle('hidden', !f._drugs.length);
+    var vb = $('#v51VacBox', f), need = B.vac[pk] || [];
+    if (vb._pk !== pk) {
+      vb._pk = pk;
+      vb.innerHTML = need.length ? '<label class="f">疫苗接種狀態 <span class="req">*</span> <span class="note">（建議接種；自費或依縣市補助，公費資格依疾管署現行規定）</span></label>' + need.map(function (k) {
+        return '<div class="orow"><span class="otext">' + esc(B.vacName[k]) + '</span><span class="seg3">' + B.vst.map(function (x) { return chip('v51vac_' + k, x[0], x[1], false, 'radio'); }).join('') + '</span></div>'; }).join('') : '';
+    }
+    vb.classList.toggle('hidden', !need.length);
+    var pb = $('#polyBox', f); if (pb) pb.classList.toggle('hidden', !(chronic || age >= 65));
+    var pl = radio(f, 'poly'); $('#v51CommBox', f).classList.toggle('hidden', !(pl === '5-9' || pl === 'GE10'));
+    var cs = radio(f, 'v51chk');
+    $('#v51ChkSrc', f).classList.toggle('hidden', !(cs === 'NONE' || cs === 'FOUND')); $('#v51ChkNote', f).classList.toggle('hidden', cs !== 'FOUND'); $('#v51ChkWhy', f).classList.toggle('hidden', cs !== 'NOT');
+    $('#v51ChkBox', f).classList.toggle('hidden', pk === 'OTHER');
+  }
+  function v51Collect(f, r) {
+    if (!v51() || !f || !f._v51d) return r;
+    v51DrugRead(f);
+    var B = S.boot.v51, items = $$('.v51ar', f).map(function (d) {
+      return { drug: $('input[name^=v51ad_]', d).value.trim(), type: $('select[name^=v51at_]', d).value, rx: $('select[name^=v51ax_]', d).value, date: $('input[name^=v51adt_]', d).value.trim() }; });
+    var vac = {}; (B.vac[f.pack.value] || []).forEach(function (k) { vac[k] = radio(f, 'v51vac_' + k); });
+    var dv = {}; (f._drugs || []).forEach(function (c) { var o = f._v51d[c] || {}; dv[c] = { st: o.st || '', six: o.six || [], say: o.say || '', one: !!o.one, same: !!o.same }; });
+    r.v51 = { pri: { cat: radio(f, 'v51pri'), text: (f.v51pritext && f.v51pritext.value || '').trim() }, con: vals(f, 'v51con'), lang: vals(f, 'v51lang'),
+      alg: { st: radio(f, 'v51alg'), items: radio(f, 'v51alg') === 'HAS' ? items : [] }, renal: radio(f, 'v51renal'), hep: radio(f, 'v51hep'),
+      preg: radio(f, 'v51preg'), route: f._drugs.length ? radio(f, 'v51route') : '', vac: vac,
+      chk: { st: radio(f, 'v51chk'), src: vals(f, 'v51chksrc'), why: f.v51chkwhy ? f.v51chkwhy.value : '', note: f.v51chknote ? f.v51chknote.value.trim() : '' },
+      comm: vals(f, 'v51comm'), drugs: dv, print: !!f._v51print };
+    return r;
+  }
+  function v51Check(r, e) {
+    var v = r.v51; if (!v51() || !v) return e;
+    var add = function (field, text) { e.push({ field: field, text: text }); }, B = S.boot.v51, age = parseInt(r.age, 10);
+    if (!v.pri.cat) add('v51pri', '病人最在意的事');
+    if (V51_PHI.test(v.pri.text)) add('v51pri', '病人最在意的事說明請勿含個資');
+    if (!v.con.length) add('v51con', '用藥顧慮（無則選「無」）');
+    if (!v.alg.st) add('v51alg', '過敏史');
+    if (v.alg.st === 'HAS' && (!v.alg.items.length || v.alg.items.some(function (x) { return !x.drug || !x.type || !x.rx; }))) add('v51alg', '過敏或不耐受：藥品、類別與反應型態');
+    if (v.alg.items.some(function (x) { return V51_PHI.test(x.drug + x.date); })) add('v51alg', '過敏欄請勿含個資');
+    if (!v.renal) add('v51renal', '腎功能劑量核對');
+    if (age >= 12 && age <= 55 && !v.preg) add('v51preg', '懷孕／哺乳（12–55 歲）');
+    if (r.drugs.length && !v.route) add('v51route', '吞嚥與給藥途徑');
+    Object.keys(v.vac).forEach(function (k) { if (!v.vac[k]) add('v51vac', '疫苗：' + B.vacName[k]); });
+    if (r.pack !== 'OTHER') {
+      if (!v.chk.st) add('v51chk', '重複用藥／交互作用查核');
+      if ((v.chk.st === 'NONE' || v.chk.st === 'FOUND') && !v.chk.src.length) add('v51chk', '查核來源（HIS 或健保雲端藥歷）');
+      if (v.chk.st === 'FOUND' && !v.chk.note) add('v51chk', '查有之說明');
+      if (v.chk.st === 'NOT' && !v.chk.why) add('v51chk', '未查理由');
+      if (V51_PHI.test(v.chk.note)) add('v51chk', '查有說明請勿含個資');
+    }
+    if (B.chronic.indexOf(r.pack) >= 0 && !r.poly) add('poly', '長期用藥品項數（慢性面向）');
+    if ((r.poly === '5-9' || r.poly === 'GE10') && !v.comm.length) add('v51comm', '多重用藥加強溝通（至少一項）');
+    var f = $('#recForm');
+    r.drugs.forEach(function (c) {
+      var x = v.drugs[c] || {}, d = drug(c), nm = d ? d.brand : c, must = x.st === 'NEW' || x.st === 'ADJ' || !!(d && d.ha);
+      if (!x.st) add('v51drug', nm + '：本次狀態');
+      if (must && x.six.length < 6) add('v51drug', nm + '：六要素需全部說明');
+      if (must && !/^[YPN]$/.test(x.say)) add('v51drug', nm + '：病人能說出');
+    });
+    if (r.drugs.length && !r.response && !r.drugs.some(function (c) { return (v.drugs[c] || {}).six && v.drugs[c].six.length; })) add('response', '醫療人員回應，或至少勾選一項藥品六要素');
+    var acts = (r.actions || []).filter(function (c) { return c && c !== 'NOACT' && !/-A(1[1-9]|2\d)$/.test(c); });
+    if (acts.length > B.homeMax) add('actions', '病人回家要做每次最多 ' + B.homeMax + ' 項');
+    if (r.fuMode === 'VISIT') {
+      var tb = r.tbItems || {}, man = r.handoff && r.handoff.manual || [];
+      var has = acts.length || (r.behaviors || []).length || (r.issues || []).length || Object.keys(tb).some(function (k) { return tb[k] === 'N' || tb[k] === 'P'; }) ||
+        Object.keys(v.drugs).some(function (k) { return v.drugs[k].say === 'N' || v.drugs[k].say === 'P'; }) || v.chk.st === 'FOUND' || v.con.some(function (c) { return c !== 'NONE'; }) || man.length;
+      if (!has) add('fu', '回診時追問需有追問內容；否則改選電話追蹤或本次不追蹤');
+    }
+    return e;
+  }
+  function v51Print(f) {
+    if (!f._drugs.length) { toast('請先加入本次指導的藥品', 'err'); return; }
+    var B = S.boot.v51;
+    var m = modal('<h2>病人用藥清單</h2><p class="note">由藥師填寫用途與用法；列印內容不含病歷號與姓名。</p><div class="v50tw"><table class="t39"><thead><tr><th>藥品</th><th>用途</th><th>用法與時間</th><th>注意事項</th></tr></thead><tbody>' +
+      f._drugs.map(function (c) { var d = drug(c) || { brand: c, ing: '' };
+        return '<tr data-c="' + esc(c) + '"><td><b>' + esc(d.brand) + '</b><div class="note">' + esc(d.ing || '') + '</div></td><td><input type="text" maxlength="30"></td><td><input type="text" maxlength="40"></td><td><input type="text" maxlength="40"></td></tr>'; }).join('') +
+      '</tbody></table></div><div class="actions-bar"><button type="button" class="btn" id="v51DoPrint">列印</button></div>');
+    $('#v51DoPrint', m.body).addEventListener('click', function () {
+      var rows = $$('tbody tr', m.body).map(function (tr) { var d = drug(tr.getAttribute('data-c')) || { brand: tr.getAttribute('data-c'), ing: '' }, ins = $$('input', tr).map(function (i) { return i.value.trim(); });
+        return '<tr><td><b>' + esc(d.brand) + '</b><br><small>' + esc(d.ing || '') + '</small></td><td>' + esc(ins[0]) + '</td><td>' + esc(ins[1]) + '</td><td>' + esc(ins[2]) + '</td></tr>'; }).join('');
+      if ($$('tbody input', m.body).some(function (i) { return V51_PHI.test(i.value); })) { toast('請勿輸入身分證字號、電話或病歷號', 'err'); return; }
+      var html = '<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>用藥清單</title><style>body{font-family:sans-serif;font-size:14pt;margin:16mm}table{border-collapse:collapse;width:100%}td,th{border:1px solid #555;padding:6px;text-align:left;vertical-align:top}h1{font-size:18pt}.n{font-size:11pt}</style></head><body>' +
+        '<h1>我的用藥清單</h1><p class="n">列印日期：' + esc(today()) + '　｜　以最新處方為準；處方變更後請丟棄舊清單</p><table><thead><tr><th>藥品</th><th>用途</th><th>用法與時間</th><th>注意事項</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="n">就醫、買成藥或保健品前，請出示此清單與藥袋。' + (B.contact ? '<br>用藥諮詢：' + esc(B.contact) : '') + '</p></body></html>';
+      var ifr = document.createElement('iframe'); ifr.style.position = 'fixed'; ifr.style.width = '0'; ifr.style.height = '0'; ifr.style.border = '0'; document.body.appendChild(ifr);
+      ifr.contentDocument.open(); ifr.contentDocument.write(html); ifr.contentDocument.close();
+      setTimeout(function () { try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch (e) { /* 列印失敗不影響紀錄 */ } setTimeout(function () { ifr.remove(); }, 1000); }, 200);
+      f._v51print = true; $('#v51PrintNote', f).textContent = '已列印（' + today() + '）';
+      $$('#covBox input[name=coverage]', f).forEach(function (x) { var l = x.closest('.chip'); if (l && /用藥清單|用藥紀錄/.test(l.textContent) && !x.checked) { x.checked = true; x.dataset.touched = '1'; syncChip(x); } });
+      m.close(); updateProgress(f);
+    });
+  }
+  function v51Handoff(f) {
+    var V = f._visit && f._visit.v51, card = $('#v50Card .v50card', f);
+    if (!card || !V || $('#v51h', card)) return;
+    var parts = [];
+    if (V.pri) parts.push('病人最在意：' + V.pri);
+    if (V.con && V.con.length) parts.push('顧慮：' + V.con.join('、'));
+    if (V.lang && V.lang.length) parts.push('溝通：' + V.lang.join('、'));
+    if (V.alg) parts.push('過敏：' + V.alg);
+    if (V.route) parts.push('給藥：' + V.route);
+    if (V.preg) parts.push(V.preg);
+    if (parts.length) card.insertAdjacentHTML('afterbegin', '<div class="v51h" id="v51h"><b>病人優先事項</b>（' + esc(V.date) + '）　' + esc(parts.join('｜')) + '</div>');
+    var ls = $('#v51Last', f); if (ls && V.alg) ls.textContent = '上次紀錄過敏：' + V.alg + '（' + V.date + '），請再確認。';
+  }
+  var __cand51 = v50Cands;
+  v50Cands = function (f, r) {
+    var out = __cand51(f, r), v = r && r.v51; if (!v51() || !v) return out;
+    var B = S.boot.v51, nm = function (arr, k) { var m = arr.filter(function (x) { return x[0] === k; })[0]; return m ? m[1] : k; };
+    Object.keys(v.drugs || {}).forEach(function (c) { var s = v.drugs[c].say; if (s === 'N' || s === 'P') out.push({ key: 'DRUG|' + c, src: 'DRUG', text: ((drug(c) || {}).brand || c) + ' 用藥要點病人未能說出（' + (s === 'N' ? '未答對' : '提示後答對') + '）' }); });
+    if (v.chk && v.chk.st === 'FOUND') out.push({ key: 'CHK|FOUND', src: 'CHK', text: '重複用藥或交互作用：' + (v.chk.note || '見紀錄') });
+    (v.con || []).forEach(function (c) { if (c !== 'NONE') out.push({ key: 'CON|' + c, src: 'CON', text: '病人顧慮：' + nm(B.con, c) }); });
+    if (v.renal === 'NO') out.push({ key: 'SAFE|RENAL', src: 'SAFE', text: '腎功能劑量未核對' });
+    if (v.hep === 'NO') out.push({ key: 'SAFE|HEP', src: 'SAFE', text: '肝功能劑量未核對' });
+    if (v.route === 'SWAL' || v.route === 'TUBE') out.push({ key: 'SAFE|ROUTE', src: 'SAFE', text: (v.route === 'TUBE' ? '管灌給藥' : '吞嚥困難') + '：依品項確認可否剝半磨粉（緩釋、腸溶不可）' });
+    if (v.alg && v.alg.st === 'UNK') out.push({ key: 'SAFE|ALG', src: 'SAFE', text: '過敏史未能確認' });
+    Object.keys(v.vac || {}).forEach(function (k) { if (v.vac[k] === 'ADV') out.push({ key: 'VAC|' + k, src: 'VAC', text: '建議接種：' + B.vacName[k] }); });
+    return out;
+  };
+  V50_NEXT.DRUG = '再請病人說出用藥要點'; V50_NEXT.CHK = '確認處方是否已調整'; V50_NEXT.SAFE = '確認是否已處理'; V50_NEXT.CON = '確認顧慮是否解除'; V50_NEXT.VAC = '確認是否已接種';
+  var __col51 = collect;
+  collect = function (f, sig) { var r = v51Collect(f, __col51(f, sig)); return v51() && f && f._v50 ? v50Collect(f, r) : r; };
+  var __lc51 = localCheck;
+  localCheck = function (r) { return v51Check(r, __lc51(r)); };
+  var __rd51 = renderDrugs;
+  renderDrugs = function (f) { __rd51(f); if (v51() && f._v51d) { v51DrugRows(f); v51Sync(f); } };
+  var __upd51 = updateProgress;
+  updateProgress = function (f) { if (f && f._v51d) v51Sync(f); __upd51(f); if (f && f._v51d) v51Handoff(f); };
+  var __vr51 = viewRecord;
+  viewRecord = function (view) {
+    __vr51(view);
+    var f = $('#recForm', view);
+    if (f && v51() && !f._v51d) { v51Enhance(f); v51DrugRows(f); if (f.classList.contains('v46f')) v46Set(f, f._v46s || 1); updateProgress(f); }
+  };
   start();
 })();

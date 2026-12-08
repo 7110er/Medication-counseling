@@ -621,3 +621,13 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 .v501o { padding: 7px 14px; cursor: pointer; }
 .v501o:hover, .v501o.on { background: #e3edf5; }
 [data-field="ward"] { position: relative; }
+/* v5.1 病人優先、用藥安全、逐藥六要素 */
+.v51 .orow { flex-wrap: wrap; gap: 6px; }
+.v51d { margin: 2px 0 12px 12px; padding: 6px 10px; border-left: 3px solid #b9c7d3; background: #fafbfc; }
+.v51d .orow { flex-wrap: wrap; gap: 6px; align-items: center; }
+.v51d .chips, .v51 .chips { flex-wrap: wrap; }
+.v51ar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.v51ar input[type=text] { flex: 1 1 140px; min-width: 0; }
+.v51h { background: #fff7e6; border: 1px solid #e0c48a; border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
+.v51sec { margin-top: 10px; }
+@media (max-width: 600px) { .v51 .seg3, .v51d .seg3 { display: flex; flex-wrap: wrap; } }
