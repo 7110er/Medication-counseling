@@ -547,7 +547,7 @@
       $('#hrecent').className = '';
       var hrec = v46() ? h.recent.filter(function (r) { return !r.test || S.v46test; }) : h.recent; // v4.6 MC46-03
       $('#hrecent').innerHTML = hrec.length ? hrec.map(function (r, i) {
-        return '<div class="dres' + (i >= 5 ? ' more hidden' : '') + '"><div class="dmain"><b>' + whoTxt(r) + '</b>' + (r.test ? ' <span class="tag">測試</span>' : '') + '　' + esc(r.packName) + ' <span class="note">' + esc(r.time) + '</span>' +
+        return '<div class="dres' + (i >= 5 ? ' more hidden' : '') + '"><div class="dmain"><b>' + whoTxt(r) + '</b>' + (r.res ? ' <span class="tag bad">殘存 ' + r.res + '</span>' : '') + (r.test ? ' <span class="tag">測試</span>' : '') + '　' + esc(r.packName) + ' <span class="note">' + esc(r.time) + '</span>' +
           (r.drugs.length ? '<div class="note">' + esc(r.drugs.map(function (d) { return d.brand; }).join('、')) + '</div>' : '') + '</div>' +
           '<button type="button" class="btn small ghost" data-sum="' + esc(r.recordId) + '">摘要</button>' +
           (r.drugs.length ? '<button type="button" class="btn small" data-again="' + esc(r.recordId) + '">同藥再指導</button>' : '') + '</div>';
@@ -1263,7 +1263,7 @@
         return '<div class="orow" role="radiogroup" aria-label="' + esc(x[2]) + '"><span class="otext">' + esc(x[2]) + ' <span class="note">' + esc(x[3]) + '</span></span><span class="seg3">' +
           ['OK', 'GAP', 'UNK', 'NA'].map(function (v) { return chip('l0_' + x[0], v, V.l0v[v], ck('l0_' + x[0], v), 'radio'); }).join('') + '</span></div>';
       }).join('') + '<div class="hint">選「有缺口」會建立問題並列入下次回診帶出；請依現況回饋醫師。</div></details>' : '') +
-      (probs.length ? '<div class="v41prob"><label class="f">此病人未解決的問題（' + probs.length + '）</label>' + probs.map(function (x) {
+      (probs.length && !v50() ? '<div class="v41prob"><label class="f">此病人未解決的問題（' + probs.length + '）</label>' + probs.map(function (x) {
         return '<div class="orow"><span class="otext">' + esc(x.since) + '｜' + esc(packName(x.pack) || x.pack) + '｜' + esc(x.text) + '</span><span>' +
           '<button type="button" class="btn small ghost" data-prob="' + esc(x.id) + '" data-pst="RESOLVED">已解決</button> ' +
           '<button type="button" class="btn small ghost" data-prob="' + esc(x.id) + '" data-pst="NOTPROB">非問題</button></span></div>';
@@ -1941,7 +1941,7 @@
       var total = (v46() ? v46Fus(t).length + v46Refs(t).length : t.followups.length + t.referrals.length), openAll = total <= 3;
       var fus = (v46() ? v46Fus(t) : t.followups).slice().sort(function (x, y) { return x.due < y.due ? -1 : x.due > y.due ? 1 : 0; });
       var fuItem = function (f) {
-        return '<details class="task"' + (openAll ? ' open' : '') + '><summary><b>' + esc(f.packName) + '</b>　' + whoTxt(f) + (f.test ? ' <span class="tag">測試</span>' : '') +
+        return '<details class="task"' + (openAll ? ' open' : '') + '><summary><b>' + esc(f.packName) + '</b>　' + (f.v50 && f.v50.probs.length ? '<span class="tag bad">殘存 ' + f.v50.probs.length + '</span> ' : '') + whoTxt(f) + (f.test ? ' <span class="tag">測試</span>' : '') +
           '　<span class="' + (grp(f) === 'over' ? 'overdue' : '') + '">到期 ' + esc(f.due) + (grp(f) === 'over' ? '（逾期）' : '') + '</span>' +
           (f.mine ? ' <span class="tag ok">我建立</span>' : ' <span class="tag">' + esc(f.role) + '</span>') + (f.claim ? ' <span class="tag">' + esc(f.claim.who) + ' 處理中</span>' : '') + (f.nc ? ' <span class="tag bad">未接通 ' + f.nc + ' 次</span>' : '') + (f.mode === 'VISIT' ? ' <span class="tag">回診時追問</span>' : '') + (f.hasBehaviors ? ' <span class="tag bad">需確認行為</span>' : '') + '</summary>' +
           '<form data-fu="' + esc(f.id) + '" data-beh="' + (f.hasBehaviors ? '1' : '') + '" data-label="' + esc(f.packName + ' 末四碼 ' + f.last4) + '">' + ctxHtml(f.ctx) +
@@ -2048,6 +2048,7 @@
           }).catch(function (er) { b.disabled = false; toast(er.message, 'err'); });
         });
       });
+      if (typeof v50FuEnhance === 'function') v50FuEnhance(view, t);
       $$('form[data-fu]', view).forEach(function (f) {
         f.addEventListener('submit', function (e) {
           e.preventDefault();
@@ -2061,12 +2062,14 @@
             pb.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
           }
+          var v50d = typeof v50FuCollect === 'function' ? v50FuCollect(f) : null;
+          if (v50d && v50d.miss) { var dx = f.querySelector('.v50fu'); if (dx) dx.scrollIntoView({ behavior: 'smooth', block: 'center' }); return toast('殘存問題尚有 ' + v50d.miss + ' 條未選處置（或未選理由）', 'err'); }
           var btn = f.querySelector('button:not([type=button])');
           btn.disabled = true; btn.textContent = '寫入中…';
           var yn = {};
           $$('.orow input[type=radio]:checked', f).forEach(function (x) { if (x.value) yn[x.name.slice(2)] = x.value; });
           api('followup', { id: f.getAttribute('data-fu'), result: f.result.value, outcomesYN: yn, note: f.note.value, noteCode: f.noteCode ? f.noteCode.value : '', persist: persist,
-            probStatus: f.probStatus ? f.probStatus.value : '', v38: !!S.boot.v38, keyValue: f.keyValue ? f.keyValue.value.trim() : '' })
+            probStatus: f.probStatus ? f.probStatus.value : '', v50: v50d ? { at: v50d.at, disp: v50d.disp } : undefined, v38: !!S.boot.v38, keyValue: f.keyValue ? f.keyValue.value.trim() : '' })
             .then(function () { done(f, 'fu'); })
             .catch(function (er) { toast(er.message, 'err'); btn.disabled = false; btn.textContent = '完成追蹤'; });
         });
@@ -3378,7 +3381,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '4.9.1'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '4.9.2'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -3684,6 +3687,217 @@
       r.giver = radio(f, 'giver');
     }
     return r;
+  };
+  /* ---------- v5.0 連貫性照護（C-01～C-14；Sean 2026-12-08 Q-01～Q-08） ---------- */
+  function v50() { return !!(S.boot && S.boot.v50 && S.boot.v50.on); }
+  var V50_PHI = /[A-Za-z][12]\d{8}|09\d{2}-?\d{3}-?\d{3}|\d{7,}/;
+  var V50_NEXT = { TB: '再請病人教回此項', DEV: '再評估裝置操作', BEH: '確認此行為是否改善', DRP: '確認問題是否解決', SCR: '確認是否改善', FU: '確認追蹤問題是否改善', MAN: '依說明處理' };
+  function v50Opt(arr, sel, blank) { return (blank ? '<option value="">' + esc(blank) + '</option>' : '') + arr.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
+  function v50SrcText(s) { var m = (S.boot.v50.src || []).filter(function (x) { return x[0] === s; })[0]; return m ? m[1] : s; }
+  function v50Help() {
+    modal('<h2>交班三件事・接手三件事</h2><h3>結案三件事</h3><ol><li>看「交班確認」系統列出的殘存問題，當場已處理好的勾「已當場解決」；可改「下次要做」。</li>' +
+      '<li>系統沒列到的，手寫一條（先選類別，60 字內）；需要的話留一句話給下一位（選填）。</li><li>按「已確認以上交班內容」或「本次無殘存問題」，再送出。</li></ol>' +
+      '<h3>接手三件事</h3><ol><li>輸入病歷號，先看最上方「接手摘要」：上次誰、留言、殘存問題、下次要做。</li>' +
+      '<li>照殘存問題做：教回未過的項目會排最前；裝置未過按「加入此藥評估裝置」；行為問題問是否仍持續。</li>' +
+      '<li>送出前每條選處置（已解決／仍存在／拒絕／已轉介／非問題／本次未處理＋理由），可一鍵「未選者全部續留」。標「久未解決」者請考慮轉臨床藥師或醫師。</li></ol>' +
+      '<p class="note">電話追蹤結案時，同一病人的殘存問題也要逐條處置。</p><div class="actions-bar"><button type="button" class="btn" data-close>知道了</button></div>');
+  }
+  function v50DispRow(x, M, pre) {
+    pre = pre || 'v50';
+    return '<div class="orow v50d" data-id="' + esc(x.id) + '"><span class="otext"><span class="tag">' + esc(x.srcText) + '</span> ' + esc(x.text) +
+      (x.long ? ' <span class="tag bad">久未解決，建議轉臨床藥師或醫師</span>' : '') + (x.backfill ? ' <span class="tag">回填</span>' : '') +
+      (x.src === 'BEH' ? '<div class="note">仍持續→選「仍存在」；已改善→選「已解決」</div>' : '') + '</span>' +
+      '<span><select name="' + pre + 'd_' + esc(x.id) + '" aria-label="處置">' + v50Opt(M.st, '', '選擇處置') + '</select> ' +
+      '<select name="' + pre + 'w_' + esc(x.id) + '" class="hidden" aria-label="未處理理由">' + v50Opt(M.skip, '', '未處理理由') + '</select>' +
+      '<input type="text" class="hidden v50nx" data-v50dn="' + esc(x.id) + '" maxlength="60" value="' + esc(x.next || '') + '" aria-label="下次要做"></span></div>';
+  }
+  function v50DispSync(root, pre) {
+    pre = pre || 'v50';
+    $$('select[name^="' + pre + 'd_"]', root).forEach(function (s) {
+      var id = s.name.slice(pre.length + 2), w = $('select[name="' + pre + 'w_' + id + '"]', root), n = $('[data-v50dn="' + id + '"]', root);
+      if (w) w.classList.toggle('hidden', s.value !== 'SKIP'); if (n) n.classList.toggle('hidden', !(s.value === 'KEEP' || s.value === 'SKIP'));
+    });
+  }
+  function v50DispRead(root, pre) {
+    pre = pre || 'v50'; var disp = {}, miss = 0;
+    $$('select[name^="' + pre + 'd_"]', root).forEach(function (s) {
+      var id = s.name.slice(pre.length + 2), w = $('select[name="' + pre + 'w_' + id + '"]', root), n = $('[data-v50dn="' + id + '"]', root);
+      if (!s.value || (s.value === 'SKIP' && !(w && w.value))) { miss++; if (!s.value) return; }
+      disp[id] = { st: s.value, why: s.value === 'SKIP' && w ? w.value : '', next: n && (s.value === 'KEEP' || s.value === 'SKIP') ? n.value.trim() : '' };
+    });
+    return { disp: disp, miss: miss };
+  }
+  /** 由本次表單推導殘存問題候選（送出後以伺服器推導為準） */
+  function v50Cands(f, r) {
+    var out = [], scr = {}, V38 = S.boot.v38 && S.boot.v38.screen || {};
+    Object.keys(V38).forEach(function (k) { (V38[k][1] || []).forEach(function (c) { scr[c] = 1; }); });
+    Object.keys(r.tbItems || {}).forEach(function (c) { var v = r.tbItems[c]; if (v === 'N' || v === 'P') out.push({ key: 'TB|' + c, src: 'TB', text: codeText('教回要點', c) + '（' + (v === 'N' ? '未答對' : '提示後答對') + '）' }); });
+    (r.behaviors || []).forEach(function (c) { out.push({ key: 'BEH|' + c, src: 'BEH', text: codeText('不當用藥行為', c) }); });
+    (r.issues || []).forEach(function (c) {
+      if (c === 'P24') return;
+      if (scr[c]) { var a = (r.scrPlan || {})[c]; if (a && a.a === 'DONE') return; out.push({ key: 'SCR|' + c, src: 'SCR', text: codeText('發現問題', c) }); }
+      else out.push({ key: 'DRP|' + c, src: 'DRP', text: codeText('發現問題', c) });
+    });
+    (r.devices || []).forEach(function (d) { if (d.verdict === 'FAIL' || d.verdict === 'PARTIAL') out.push({ key: 'DEV|' + d.drug, src: 'DEV', text: (drug(d.drug) || { brand: d.drug }).brand + ' 裝置操作' + (d.verdict === 'FAIL' ? '未通過' : '部分通過') }); });
+    var seen = {}; return out.filter(function (x) { if (seen[x.key]) return false; seen[x.key] = 1; return true; });
+  }
+  function v50Enhance(f) {
+    f._v50 = { now: {}, nx: {}, sig: null, vis: undefined, man: 0 };
+    var sec1 = $('[data-sec="1"]', f);
+    if (sec1) sec1.insertAdjacentHTML('beforeend', '<div id="v50Card"></div>');
+    var c = document.createElement('div'); c.className = 'card v50close'; c.id = 'v50Close'; c.setAttribute('data-v46s', '7');
+    c.innerHTML = '<h2>交班確認 <button type="button" class="btn small ghost" data-v50help>交班三件事</button></h2><div data-field="v50disp" id="v50Disp"></div>' +
+      '<div class="v50sec"><label class="f">本次留給下一位的殘存問題 <span class="note">（系統依本次填寫自動列出；當場已處理者請勾「已當場解決」；「下次要做」可修改）</span></label><div id="v50Cand"></div>' +
+      '<div id="v50Man"></div><button type="button" class="btn small ghost" id="v50AddMan">＋手寫一條（先選類別，60 字內）</button></div>' +
+      '<div class="v50sec"><label class="f" for="v50sum">給下一位的一句話 <span class="note">（選填，100 字內；勿寫身分證字號、電話、病歷號）</span></label><input type="text" id="v50sum" name="v50sum" maxlength="100"></div>' +
+      '<div class="v50sec" data-field="v50ok"><div class="chips" id="v50OkBox"></div></div>';
+    f.insertBefore(c, $('.sticky-submit', f));
+    $('#v50AddMan', f).addEventListener('click', function () { if ($$('#v50Man .v50m', f).length >= 3) return toast('手寫最多 3 條', 'err'); v50AddMan(f); });
+    f.addEventListener('click', function (e) {
+      if (e.target.closest('[data-v50help]')) { v50Help(); return; }
+      var b = e.target.closest('[data-v50all]');
+      if (b) { $$('#v50Disp select[name^="v50d_"]', f).forEach(function (s) { if (!s.value) s.value = 'KEEP'; }); updateProgress(f); return; }
+      var d = e.target.closest('[data-v50dev]');
+      if (d) { var code = d.getAttribute('data-v50dev'); if (f._drugs.indexOf(code) < 0) addDrug(f, code); d.disabled = true; d.textContent = '已加入，請於裝置評估操作'; updateProgress(f); var dc = $('#devCard', f); if (dc) dc.scrollIntoView({ block: 'center' }); }
+    });
+    v50Paint(f);
+  }
+  function v50AddMan(f) {
+    var i = f._v50.man++, M = S.boot.v50;
+    $('#v50Man', f).insertAdjacentHTML('beforeend', '<div class="orow v50m"><select name="v50mc_' + i + '">' + v50Opt(M.mancat, '', '類別') + '</select>' +
+      '<input type="text" name="v50mt_' + i + '" maxlength="60" placeholder="說明（60 字內）"><button type="button" class="btn small ghost" data-v50rm="' + i + '">移除</button></div>');
+    var rm = $('[data-v50rm="' + i + '"]', f);
+    rm.addEventListener('click', function () { rm.closest('.v50m').remove(); updateProgress(f); });
+    updateProgress(f);
+  }
+  function v50Paint(f) {
+    if (!f._v50) return;
+    var V = f._visit && f._visit.v50, M = S.boot.v50;
+    if (f._v50.vis !== V) {
+      f._v50.vis = V;
+      var card = $('#v50Card', f), dispBox = $('#v50Disp', f);
+      if (!V || (!V.last && !(V.problems || []).length)) { card.innerHTML = ''; dispBox.innerHTML = ''; }
+      else {
+        var P = V.problems || [];
+        card.innerHTML = '<div class="v50card"><div class="v50h">接手摘要' + (V.last ? '　上次 ' + esc(V.last.date) + '｜' + esc(V.last.packName) + (V.last.by ? '｜記錄者 ' + esc(V.last.by) : '') : '') +
+          ' <button type="button" class="btn small ghost" data-v50help>接手三件事</button></div>' +
+          (V.summary ? '<div class="v50say">上次留言（' + esc(V.summary.date) + (V.summary.by ? '，' + esc(V.summary.by) : '') + '）：' + esc(V.summary.text) + '</div>' : '') +
+          (P.length ? '<div class="v50cnt">殘存問題 ' + P.length + ' 條（送出前須逐條處置，見「交班確認」）</div><ol class="v50list">' + P.map(function (x) {
+            return '<li><span class="tag">' + esc(x.srcText) + '</span> ' + esc(x.text) + (x.long ? ' <span class="tag bad">久未解決</span>' : '') + (x.backfill ? ' <span class="tag">回填</span>' : '') +
+              '<div class="note">' + esc(x.packName) + '｜發現 ' + esc(x.since) + (x.keep ? '｜續留 ' + x.keep + ' 次' : '') + (x.next ? '｜下次要做：' + esc(x.next) : '') + '</div>' +
+              (x.src === 'DEV' && x.drug && drug(x.drug) ? '<button type="button" class="btn small ghost" data-v50dev="' + esc(x.drug) + '">加入此藥評估裝置</button>' : '') + '</li>';
+          }).join('') + '</ol>' : '<div class="note">無殘存問題</div>') +
+          (V.last && V.last.plan && V.last.plan.length ? '<div class="note">上次病人回家要做：' + esc(V.last.plan.join('、')) + '</div>' : '') +
+          (V.refs && V.refs.length ? '<div class="note">待受理轉介：' + esc(V.refs.join('、')) + '</div>' : '') + '</div>';
+        dispBox.innerHTML = P.length ? '<label class="f">此病人既有殘存問題（' + P.length + '）<span class="req">*</span> <span class="note">每條必選處置</span> ' +
+          '<button type="button" class="btn small ghost" data-v50all="1">未選者全部續留</button></label>' + P.map(function (x) { return v50DispRow(x, M); }).join('') : '';
+      }
+    }
+    v50DispSync($('#v50Disp', f));
+    var cands = f._v50.cands || [], nMan = $$('#v50Man .v50m', f).length;
+    var sig = cands.map(function (x) { return x.key; }).join(',') + '#' + nMan;
+    if (sig !== f._v50.sig) {
+      f._v50.sig = sig;
+      $('#v50Cand', f).innerHTML = cands.length ? cands.map(function (x) {
+        return '<div class="orow"><span class="otext"><span class="tag">' + esc(v50SrcText(x.src)) + '</span> ' + esc(x.text) +
+          '<div><label class="note">下次要做 <input type="text" class="v50nx" data-v50nx="' + esc(x.key) + '" maxlength="60" value="' + esc(f._v50.nx[x.key] || V50_NEXT[x.src] || '') + '"></label></div></span>' +
+          chip('v50now', x.key, '已當場解決', !!f._v50.now[x.key]) + '</div>';
+      }).join('') : '<div class="note">本次填寫未產生殘存問題（教回皆答對、無行為問題、快篩已處理、裝置通過）。</div>';
+      var none = !cands.length && !nMan;
+      $('#v50OkBox', f).innerHTML = chip('v50ok', 'Y', none ? '本次無殘存問題（交班確認）' : '已確認以上交班內容', false);
+    }
+  }
+  function v50Collect(f, r) {
+    if (!v50() || !f || !f._v50) return r;
+    var cands = v50Cands(f, r); f._v50.cands = cands;
+    var now = {}; $$('input[name=v50now]:checked', f).forEach(function (x) { now[x.value] = 1; }); f._v50.now = now;
+    var nx = {}; $$('[data-v50nx]', f).forEach(function (x) { nx[x.getAttribute('data-v50nx')] = x.value.trim(); }); Object.keys(nx).forEach(function (k) { f._v50.nx[k] = nx[k]; });
+    var nextFor = {}; cands.forEach(function (x) { var t = f._v50.nx[x.key]; if (t && t !== V50_NEXT[x.src]) nextFor[x.key] = t; });
+    var dr = v50DispRead($('#v50Disp', f) || f);
+    var man = $$('#v50Man .v50m', f).map(function (d) { return { cat: $('select', d).value, text: $('input', d).value.trim() }; });
+    var V = f._visit && f._visit.v50;
+    r.handoff = { v: 1, visitAt: V ? V.at : '', confirmed: !!$('input[name=v50ok]:checked', f), summary: $('#v50sum', f) ? $('#v50sum', f).value.trim() : '',
+      resolvedNow: cands.map(function (x) { return x.key; }).filter(function (k) { return now[k]; }), manual: man, disp: dr.disp, nextFor: nextFor,
+      _miss: dr.miss, _loaded: !!V };
+    return r;
+  }
+  function v50Check(r, e) {
+    var h = r.handoff; if (!v50() || !h) return e;
+    var add = function (field, text) { e.push({ field: field, text: text }); };
+    if (MRN_RE.test(r.mrn) && !h._loaded) add('v50disp', '殘存問題尚未載入（請確認病歷號後稍候）');
+    if (h._miss) add('v50disp', '殘存問題處置（' + h._miss + ' 條未選或未選理由）');
+    if (h.manual.some(function (m) { return !m.cat || !m.text; })) add('v50ok', '手寫殘存問題（類別與說明皆需填）');
+    var texts = [h.summary].concat(h.manual.map(function (m) { return m.text; })).concat(Object.keys(h.nextFor).map(function (k) { return h.nextFor[k]; }))
+      .concat(Object.keys(h.disp).map(function (k) { return h.disp[k].next || ''; }));
+    if (texts.some(function (t) { return V50_PHI.test(t); })) add('v50ok', '交班文字請勿含身分證字號、電話或病歷號');
+    if (!h.confirmed) add('v50ok', '交班確認');
+    return e;
+  }
+  /* C-10 電話追蹤結案：逐條處置 */
+  function v50FuEnhance(view, t) {
+    if (!v50()) return;
+    var M = S.boot.v50, byId = {}; (t.followups || []).forEach(function (f) { byId[f.id] = f; });
+    $$('form[data-fu]', view).forEach(function (form) {
+      var fu = byId[form.getAttribute('data-fu')]; if (!fu || !fu.v50 || !fu.v50.probs.length) return;
+      var pre = 'v50f' + form.getAttribute('data-fu').replace(/[^A-Za-z0-9]/g, '') + '_';
+      form._v50 = { at: fu.v50.at, pre: pre };
+      var box = document.createElement('div'); box.className = 'v50fu';
+      box.innerHTML = '<label class="f">此病人殘存問題（' + fu.v50.probs.length + '）<span class="req">*</span> <span class="note">結案前每條選處置</span> ' +
+        '<button type="button" class="btn small ghost" data-v50fall>未選者全部續留</button></label>' + fu.v50.probs.map(function (x) { return v50DispRow(x, M, pre); }).join('');
+      var btn = form.querySelector('button:not([type=button])'); var host = btn ? btn.closest('.actions-bar') || btn : null;
+      if (host && host.parentNode) host.parentNode.insertBefore(box, host); else form.appendChild(box);
+      box.addEventListener('change', function () { v50DispSync(box, pre); });
+      $('[data-v50fall]', box).addEventListener('click', function () { $$('select[name^="' + pre + 'd_"]', box).forEach(function (s) { if (!s.value) s.value = 'KEEP'; }); v50DispSync(box, pre); });
+    });
+  }
+  function v50FuCollect(form) {
+    if (!form._v50) return null;
+    var r = v50DispRead(form, form._v50.pre);
+    return { at: form._v50.at, disp: r.disp, miss: r.miss };
+  }
+  /* C-11 病人頁：殘存問題完整清單與歷程 */
+  var __cb50 = careBoxHtml;
+  careBoxHtml = function (h) {
+    var base = __cb50(h);
+    if (!v50() || !h || !h.v50) return base;
+    var ST = {}; (S.boot.v50.st || []).forEach(function (x) { ST[x[0]] = x[1]; }); ST.OPEN = '未解決';
+    var rows = h.v50.map(function (x) {
+      return '<tr><td>' + esc(x.since) + '</td><td>' + esc(x.srcText) + '</td><td>' + esc(x.text) + (x.long ? ' <span class="tag bad">久未解決</span>' : '') + (x.backfill ? ' <span class="tag">回填</span>' : '') + '</td>' +
+        '<td><span class="tag' + (x.status === 'OPEN' ? ' bad' : ' ok') + '">' + esc(ST[x.status] || x.status) + '</span></td><td>' + (x.keep || 0) + '</td><td>' + esc(x.upd) + '</td><td class="note">' + esc(x.next) + '</td></tr>';
+    }).join('');
+    return base + '<div class="card"><h2>殘存問題與歷程（' + h.v50.filter(function (x) { return x.status === 'OPEN'; }).length + ' 條未解決）</h2>' +
+      (rows ? '<div class="v50tw"><table class="t39"><thead><tr><th>發現</th><th>來源</th><th>問題</th><th>狀態</th><th>續留</th><th>最後更新</th><th>下次要做</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="empty">沒有殘存問題</div>') + '</div>';
+  };
+  /* C-09／C-13 儀表板：連貫性指標與久未解決清單 */
+  var __vd50 = viewDashboard;
+  viewDashboard = function (view) {
+    __vd50(view);
+    if (!v50() || (S.boot.user && S.boot.user.learner === 'UGY')) return;
+    view.insertAdjacentHTML('beforeend', '<div class="card" id="v50dash"><h2>連貫性照護</h2><div class="empty">載入中…</div></div>');
+    api('v50dash', {}).then(function (d) {
+      var box = $('#v50dash'); if (!box || !d.on) return;
+      var pct = function (n, m) { return m ? Math.round(n / m * 1000) / 10 + '%' : '—'; };
+      box.innerHTML = '<h2>連貫性照護 <span class="note">（' + esc(d.asOf) + '，排除測試病歷號）</span></h2><div class="v50tw"><table class="t39"><thead><tr><th>指標</th><th>值</th><th>分子／分母</th><th>定義</th></tr></thead><tbody>' +
+        d.m.map(function (x) {
+          var v = x.den !== undefined ? pct(x.num, x.den) : (x.val === null || x.val === undefined ? '—' : x.val + (x.n !== undefined ? ' 天' : ''));
+          return '<tr><td>' + esc(x.k) + '</td><td><b>' + esc(String(v)) + '</b></td><td>' + (x.den !== undefined ? x.num + '／' + x.den : (x.n !== undefined ? 'n=' + x.n : '')) + '</td><td class="note">' + esc(x.note) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (d.long ? '<h3>久未解決（' + d.long.length + '）<span class="note">續留 ≥' + S.boot.v50.longKeep + ' 次或 OPEN ≥' + S.boot.v50.longDays + ' 天；只顯示末四碼</span></h3>' +
+          (d.long.length ? '<div class="v50tw"><table class="t39"><thead><tr><th>末四碼</th><th>面向</th><th>來源</th><th>問題</th><th>天數</th><th>續留</th></tr></thead><tbody>' + d.long.map(function (x) {
+            return '<tr><td>' + esc(x.last4) + '</td><td>' + esc(x.packName) + '</td><td>' + esc(x.srcText) + '</td><td>' + esc(x.text) + '</td><td>' + x.days + '</td><td>' + x.keep + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">目前沒有</div>') : '');
+    }).catch(function (e) { var box = $('#v50dash'); if (box) box.innerHTML = '<h2>連貫性照護</h2><div class="msg err">' + esc(e.message) + '</div>'; });
+  };
+  var __col50 = collect;
+  collect = function (f, sig) { return v50Collect(f, __col50(f, sig)); };
+  var __lc50 = localCheck;
+  localCheck = function (r) { return v50Check(r, __lc50(r)); };
+  var __upd50 = updateProgress;
+  updateProgress = function (f) { __upd50(f); if (f && f._v50) { v50Paint(f); } };
+  var __vr50 = viewRecord;
+  viewRecord = function (view) {
+    __vr50(view);
+    var f = $('#recForm', view);
+    if (f && v50() && !f._v50) { v50Enhance(f); updateProgress(f); }
   };
   start();
 })();

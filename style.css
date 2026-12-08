@@ -599,3 +599,18 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 
 /* v4.9：類別通則標示（非品項層，尚未逐藥核對） */
 .tag.v49gen { background: var(--surface-2, #f1f3f5); color: #5b6670; border-color: #c9d1d8; }
+
+/* v5.0 第 1 期：接手摘要與交班確認 */
+.v50card { border: 1px solid #b9c7d3; border-left: 4px solid #2f5d7c; background: #f5f8fa; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+.v50h { font-weight: 700; color: #2f5d7c; margin-bottom: 4px; }
+.v50say { background: #fff; border: 1px dashed #b9c7d3; padding: 6px 8px; margin: 6px 0; }
+.v50cnt { font-weight: 600; margin-top: 4px; }
+.v50list { margin: 4px 0 6px 18px; padding: 0; }
+.v50list li { margin: 4px 0; }
+.v50close .v50sec { margin-top: 12px; }
+.v50d select, .v50m select { margin-right: 4px; }
+.v50m input[type=text] { flex: 1; min-width: 12em; margin: 0 4px; }
+.v50tw { overflow-x: auto; }
+.v50nx { width: 100%; max-width: 22em; margin-top: 4px; }
+.v50fu { border-top: 1px dashed #b9c7d3; margin-top: 10px; padding-top: 8px; }
+.v50card .btn.small { margin-top: 4px; }
