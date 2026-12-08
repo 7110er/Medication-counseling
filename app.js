@@ -3386,7 +3386,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.1.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.2.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4175,5 +4175,117 @@
     var f = $('#recForm', view);
     if (f && v51() && !f._v51d) { v51Enhance(f); v51DrugRows(f); if (f.classList.contains('v46f')) v46Set(f, f._v46s || 1); updateProgress(f); }
   };
+  /* ---------- v5.2：快速記錄精簡（Sean 2026-12-08 15:36：Q-01 A、Q-02 A、Q-03 每季抽查、Q-04 A、Q-05 B 維持裝置自動展開） ---------- */
+  function v52() { return !!(S.boot && S.boot.v52 && S.boot.v52.on) && v51(); }
+  function v52Txt(arr, k) { var m = (arr || []).filter(function (x) { return x[0] === k; })[0]; return m ? m[1] : k; }
+  function v52Enhance(f) {
+    f._v52 = { same: '', tbOne: false, vis: undefined };
+    var age = $('[data-field="age"]', f) || (f.age && f.age.closest('div'));
+    var sx = document.createElement('div'); sx.setAttribute('data-field', 'v52sex'); sx.className = 'v52sex';
+    sx.innerHTML = '<label class="f">性別 <span class="req">*</span> <span class="note">（男性不問懷孕哺乳）</span></label><div class="chips">' +
+      chip('v52sex', 'M', '男', false, 'radio') + chip('v52sex', 'F', '女', false, 'radio') + chip('v52sex', 'U', '不提供', false, 'radio') + '</div>';
+    if (age && age.parentNode) age.parentNode.insertBefore(sx, age.nextSibling); else $('[data-sec="1"]', f).appendChild(sx);
+    var safe = $('#v51Safe', f);
+    safe.insertAdjacentHTML('afterbegin', '<div id="v52Same" class="hidden"></div>');
+    $('h2', safe).after ? $('h2', safe).after($('#v52Same', f)) : 0;
+    var cb = $('#v51ChkBox .chips', f);
+    cb.insertAdjacentHTML('afterend', '<div class="v52quick"><button type="button" class="btn small ghost" data-v52chk="NHI">已查無（健保雲端藥歷）</button> <button type="button" class="btn small ghost" data-v52chk="HIS">已查無（HIS）</button></div>');
+    var tbCard = $('#taskWrap', f) && $('#taskWrap', f).closest('.card');
+    if (tbCard) $('h2', tbCard).insertAdjacentHTML('beforeend', ' <button type="button" class="btn small ghost" id="v52TbAll">全部答對（一鍵）</button>');
+    $('#drugList', f).insertAdjacentHTML('beforebegin', '<div id="v52AllCont" class="hidden"><button type="button" class="btn small ghost" data-v52cont>全部續用（與上次相同）</button></div>');
+    var pc = $('#qlist', f).closest('.card'); // 說明區
+    if (pc) $('h2', pc).insertAdjacentHTML('beforeend', ' <button type="button" class="btn small ghost hidden" id="v52QToggle">展開說明題目</button>');
+    var ok = $('#v50OkBox', f); if (ok) ok.closest('.v50sec').classList.add('v52hide');
+    var lg = $('[data-field="v51lang"]', f); if (lg) { var dt = document.createElement('details'); dt.className = 'sub'; dt.innerHTML = '<summary>溝通需求（選填）</summary>'; lg.parentNode.insertBefore(dt, lg); dt.appendChild(lg); $('label.f', lg).classList.add('hidden'); }
+    f.addEventListener('click', function (e) {
+      var t = e.target, b;
+      if ((b = t.closest('[data-v52same]'))) { v52ApplySame(f); return; }
+      if (t.closest('[data-v52chkedit]')) { $('#v51ChkBox', f).classList.remove('v52chkc'); return; }
+      if ((b = t.closest('[data-v52edit]'))) { $('#v51Safe', f).classList.remove('v52coll'); $('[data-field="v52sex"]', f).classList.remove('v52coll'); return; }
+      if ((b = t.closest('[data-v52chk]'))) { $('#v51ChkBox', f).classList.add('v52chkc'); var nt = $('#v52ChkNote', f); if (!nt) { $('#v51ChkBox .v52quick', f).insertAdjacentHTML('afterend', '<div class="note" id="v52ChkNote"></div>'); nt = $('#v52ChkNote', f); } nt.innerHTML = '已記錄：已查無（' + (b.getAttribute('data-v52chk') === 'NHI' ? '健保雲端藥歷' : 'HIS') + '） <button type="button" class="btn small ghost" data-v52chkedit>修改</button>'; v52Radio(f, 'v51chk', 'NONE'); var src = b.getAttribute('data-v52chk'); $$('input[name=v51chksrc]', f).forEach(function (x) { if (x.checked !== (x.value === src)) { x.checked = x.value === src; syncChip(x); } }); updateProgress(f); return; }
+      if (t.id === 'v52TbAll') { $$('input[name^="tb_"][value="Y"]', f).forEach(function (x) { if (x.offsetParent !== null && !x.checked) { x.checked = true; syncChip(x); x.dispatchEvent(new Event('change', { bubbles: true })); } }); f._v52.tbOne = true; t.textContent = '已一鍵全部答對（可逐項修改）'; updateProgress(f); return; }
+      if (t.closest('[data-v52cont]')) { (f._drugs || []).forEach(function (c) { var o = f._v51d[c] = f._v51d[c] || {}; var d = drug(c); if (!(d && d.ha)) { o.st = 'CONT'; o.same = true; } }); v51DrugRows(f); updateProgress(f); return; }
+      if (t.id === 'v52QToggle') { pc.classList.toggle('v52qopen'); t.textContent = pc.classList.contains('v52qopen') ? '收合說明題目' : '展開說明題目'; return; }
+      var ex = t.closest('[data-v52ex]'); if (ex) { var row = ex.closest('.v51d'); row.classList.toggle('v52open'); ex.textContent = row.classList.contains('v52open') ? '收合' : '展開六要素'; }
+    });
+    f.addEventListener('change', function (e) { if (/^v51st_/.test(e.target.name || '')) { v51DrugRead(f); v51DrugRows(f); } });
+    // S-06：送出即確認交班
+    var sb = $('#submitBtn', f);
+    sb.addEventListener('click', function () { var x = $('input[name=v50ok]', f); if (x && !x.checked) { x.checked = true; syncChip(x); } }, true);
+  }
+  function v52Radio(f, name, value) { var x = $('input[name="' + name + '"][value="' + value + '"]', f); if (x && !x.checked) { x.checked = true; syncChip(x); x.dispatchEvent(new Event('change', { bubbles: true })); } }
+  function v52SameHtml(f, L) {
+    var B = S.boot.v51, src = (codes('病人來源').filter(function (c) { return c.code === L.source; })[0] || {}).text || L.source;
+    var algT = L.alg === 'NONE' ? '無已知過敏' : L.algItems.map(function (x) { return x.drug + '（' + (x.type === 'INT' ? '不耐受' : '過敏') + '：' + v52Txt(B.rx, x.rx) + '）'; }).join('、');
+    var R3 = { OK: '已核對', NA: '不需要', NO: '未能核對' };
+    var parts = ['來源 ' + src, '科別 ' + (L.ward || '—'), '年齡 ' + (L.age || '—'), '性別 ' + ({ M: '男', F: '女', U: '不提供' }[L.sex] || '—'), '品項數 ' + ((codes('用藥品項數').filter(function (c) { return c.code === L.poly; })[0] || {}).text || '—'),
+      '過敏 ' + algT, '腎 ' + (R3[L.renal] || '—'), '肝 ' + (R3[L.hep] || '未填'), '懷孕哺乳 ' + ({ NO: '否', PREG: '懷孕中', LACT: '哺乳中', PLAN: '計畫懷孕', NA: '不適用' }[L.preg] || '—'),
+      '給藥 ' + ({ OK: '可整顆吞', SWAL: '吞嚥困難', TUBE: '管灌', NA: '不適用' }[L.route] || '—')];
+    return '<div class="v52same"><b>上次（' + esc(L.date) + '，' + L.days + ' 天前）</b>　' + esc(parts.join('｜')) +
+      '<div class="actions-bar left">' + (L.ok ? '<button type="button" class="btn small" data-v52same>確認沿用</button> ' : '<span class="note">' + (L.alg === 'UNK' ? '上次過敏未能確認，不提供一鍵沿用' : '超過 ' + S.boot.v52.days + ' 天，不提供一鍵沿用') + '</span> ') +
+      '<button type="button" class="btn small ghost" data-v52edit>修改（逐項）</button></div>' +
+      (L.ok && L.alg === 'HAS' ? '<div class="note">過敏為「有」：確認沿用後，過敏須逐筆勾「已與病人確認」。</div>' : '') + '</div>';
+  }
+  function v52ApplySame(f) {
+    var L = f._visit && f._visit.v52; if (!L || !L.ok) return;
+    if (L.source && f.source.value !== L.source) { f.source.value = L.source; f.source.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (L.ward && !f.ward.value) { f.ward.value = L.ward; f.ward.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (L.age && !f.age.value) { f.age.value = L.age; f.age.dispatchEvent(new Event('input', { bubbles: true })); f.age.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (L.sex) v52Radio(f, 'v52sex', L.sex);
+    if (L.poly) v52Radio(f, 'poly', L.poly);
+    if (L.renal) v52Radio(f, 'v51renal', L.renal); if (L.hep) v52Radio(f, 'v51hep', L.hep);
+    if (L.preg) v52Radio(f, 'v51preg', L.preg); if (L.route && f._drugs.length) v52Radio(f, 'v51route', L.route);
+    if (L.alg === 'NONE') v52Radio(f, 'v51alg', 'NONE');
+    else if (L.alg === 'HAS') {
+      v52Radio(f, 'v51alg', 'HAS'); $('#v51AlgList', f).innerHTML = ''; f._v51alg = 0;
+      L.algItems.forEach(function (x) {
+        v51AlgRow(f); var i = f._v51alg - 1, row = $$('.v51ar', f).slice(-1)[0];
+        row.querySelector('[name=v51ad_' + i + ']').value = x.drug; row.querySelector('[name=v51at_' + i + ']').value = x.type; row.querySelector('[name=v51ax_' + i + ']').value = x.rx; row.querySelector('[name=v51adt_' + i + ']').value = x.date;
+        row.insertAdjacentHTML('beforeend', '<label class="chip v52cf"><input type="checkbox" name="v52algok" value="' + i + '">已與病人確認</label>');
+      });
+      $('#v51AlgList', f).classList.remove('hidden'); $('#v51AlgAdd', f).classList.remove('hidden');
+    }
+    f._v52.same = L.rec;
+    $('#v51Safe', f).classList.add('v52coll'); $('[data-field="v52sex"]', f).classList.add('v52coll');
+    $('#v52Same', f).insertAdjacentHTML('beforeend', '<div class="msg ok">已沿用上次安全項；按「修改（逐項）」可展開。</div>');
+    var b = $('[data-v52same]', f); if (b) b.disabled = true;
+    S.dirty = true; updateProgress(f);
+  }
+  function v52Sync(f) {
+    if (!f._v52) return;
+    var L = f._visit && f._visit.v52, box = $('#v52Same', f);
+    if (f._v52.vis !== L) { f._v52.vis = L; f._v52.same = ''; $('#v51Safe', f).classList.remove('v52coll'); box.innerHTML = L ? v52SameHtml(f, L) : ''; box.classList.toggle('hidden', !L); }
+    var sex = radio(f, 'v52sex'), age = v51Age(f);
+    $('#v51PregBox', f).classList.toggle('hidden', !(age >= 12 && age <= 55 && sex !== 'M'));
+    $('#v52AllCont', f).classList.toggle('hidden', (f._drugs || []).length < 2);
+    var pc = $('#qlist', f).closest('.card'), anySix = (f._drugs || []).length > 0; // 有藥品時回應由六要素組字或手寫，題庫收合
+    var quick = !f.classList.contains('v46f');
+    pc.classList.toggle('v52qc', quick && anySix); $('#v52QToggle', f).classList.toggle('hidden', !(quick && anySix));
+    // 合併鈕文字
+    var sb = $('#submitBtn', f); if (sb && !f.classList.contains('locked')) { var n = (f._v50 && f._v50.cands || []).length + $$('#v50Man .v50m', f).length; sb.textContent = '確認交班並送出' + (n ? '（殘存 ' + n + ' 條）' : ''); }
+  }
+  function v52Rows(f) { // S-04：續用且非高警訊者收合
+    $$('.v51d', f).forEach(function (row) {
+      var c = row.getAttribute('data-code'), o = f._v51d[c] || {}, d = drug(c), coll = o.st === 'CONT' && !(d && d.ha);
+      row.classList.toggle('v52cont', coll);
+      if (coll && !$('[data-v52ex]', row)) $('.orow', row).insertAdjacentHTML('beforeend', '<button type="button" class="btn small ghost" data-v52ex>展開六要素</button>');
+    });
+  }
+  var __col52 = collect;
+  collect = function (f, sig) { var r = __col52(f, sig); if (v52() && f && f._v52) { r.v52 = { sex: radio(f, 'v52sex'), same: f._v52.same || '', tbOne: !!f._v52.tbOne }; if (r.v52.sex === 'M' && r.v51 && !r.v51.preg) r.v51.preg = 'NA'; } return r; };
+  var __lc52 = localCheck;
+  localCheck = function (r) {
+    var e = __lc52(r); if (!v52() || !r.v52) return e;
+    if (r.v52.sex === 'M') e = e.filter(function (x) { return x.field !== 'v51preg'; });
+    if (!r.v52.sex) e.push({ field: 'v52sex', text: '性別' });
+    var f = $('#recForm'); if (f) { var cf = $$('input[name=v52algok]', f); if (cf.length && cf.some(function (x) { return !x.checked; })) e.push({ field: 'v51alg', text: '沿用之過敏紀錄須逐筆勾「已與病人確認」' }); }
+    return e;
+  };
+  var __rows52 = v51DrugRows;
+  v51DrugRows = function (f) { __rows52(f); if (v52() && f._v52) v52Rows(f); };
+  var __upd52 = updateProgress;
+  updateProgress = function (f) { __upd52(f); if (v52() && f && f._v52) v52Sync(f); };
+  var __vr52 = viewRecord;
+  viewRecord = function (view) { __vr52(view); var f = $('#recForm', view); if (f && v52() && f._v51d && !f._v52) { v52Enhance(f); updateProgress(f); } };
   start();
 })();

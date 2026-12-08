@@ -631,3 +631,15 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 .v51h { background: #fff7e6; border: 1px solid #e0c48a; border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
 .v51sec { margin-top: 10px; }
 @media (max-width: 600px) { .v51 .seg3, .v51d .seg3 { display: flex; flex-wrap: wrap; } }
+/* v5.2 快速記錄精簡 */
+.v52same { background: #f5f8fa; border: 1px solid #b9c7d3; border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; }
+.v52coll [data-field="v51alg"] .chips, .v52coll [data-field="v51renal"], .v52coll [data-field="v51hep"], .v52coll [data-field="v51preg"], .v52coll [data-field="v51route"] { display: none !important; }
+.v52sex.v52coll { display: none; }
+.v52hide { display: none; }
+.v51d.v52cont .orow ~ .orow { display: none; }
+.v51d.v52cont.v52open .orow ~ .orow { display: flex; }
+.v52qc .qlist, .v52qc #needChips, .v52qc .row.two, .v52qc #qpickNote { display: none; }
+.v52qc.v52qopen .qlist, .v52qc.v52qopen #needChips, .v52qc.v52qopen .row.two, .v52qc.v52qopen #qpickNote { display: revert; }
+.v52quick { margin: 4px 0; }
+.v52chkc > .chips, .v52chkc .v52quick, .v52chkc #v51ChkSrc { display: none !important; }
+.v52coll #v51Last { display: none; }
