@@ -341,7 +341,7 @@
     var wb = wc(bu); if (wb) return { w: wb, d: dn(a) };
     return { w: '', d: dn(s) };
   }
-  var WARD_IN = { IPD: 1, DC: 1 }, WARD_OUT = { OPD: 1, ER: 1 };
+  var WARD_IN = { IPD: 1, DC: 1 }, WARD_OUT = { OPD: 1, ER: 1, PHC: 1 };
   function lastWard(v) {
     if (v !== undefined) { try { localStorage.setItem('hcp.lastWard', v); } catch (e) { /* ignore */ } return v; }
     try { return localStorage.getItem('hcp.lastWard') || ''; } catch (e) { return ''; }
@@ -354,10 +354,14 @@
     $('#wardLbl', f).textContent = inpt ? '病房' : outp ? '科別' : '科別（選填）';
     $('#wardReq', f).classList.toggle('hidden', !(inpt || outp));
     inp.placeholder = inpt ? '病房碼/科別，例：8B-29/肝膽腸胃科' : '例：心臟血管內科';
+    var dd = v501Dd(src);
+    if (dd) inp.removeAttribute('list'); else inp.setAttribute('list', 'wardList');
+    if (dd) inp.placeholder = '輸入科名或部位（如：心臟、皮膚）搜尋，從清單選擇';
     $('#wardList', f).innerHTML = (inpt ? u.wards : u.depts).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     var p = wardParse(inp.value), h = $('#wardHint', f);
     if (!inp.value.trim()) h.textContent = inpt ? '床號只用來辨識病房，不會保存。科別可省略。' : '門急診不需病房碼。';
     else if (inpt) h.textContent = p.w ? '將記為：病房 ' + p.w + (p.d ? '｜科別 ' + p.d : '｜科別未填') : '無法辨識病房碼，將歸「未填病房碼」；請改為如 8B、ICU1、10A。';
+    else if (dd && !v501Has(inp.value)) h.textContent = '「' + inp.value.trim() + '」不在科別清單，請從清單選擇';
     else h.textContent = '將記為：科別 ' + (p.d || p.w);
   }
   function lastSource(v) {
@@ -1792,6 +1796,7 @@
     if (!r.source) add('source', '病人來源');
     if (WARD_IN[r.source] && !r.ward) add('ward', '病房（住院／出院前，例：8B-29/肝膽腸胃科）');
     else if (WARD_OUT[r.source] && !r.ward) add('ward', '科別（門診／急診，例：心臟血管內科）');
+    else if (v501Dd(r.source) && !v501Has(r.ward)) add('ward', '科別（請從科別清單選擇）');
     var ag = parseInt(r.age, 10);
     if (r.age === '') add('age', '年齡'); else if (!(ag >= 0 && ag <= 120) || String(ag) !== r.age) add('age', '年齡（0–120 的整數）');
     if (ag >= 65 && !r.poly) add('poly', '長期用藥品項數（≥65 歲）');
@@ -2521,7 +2526,7 @@
       }).join('') + '</div></div>';
   }
   /* ---------- v2.8：區間篩選、病人來源切片、人次去重後之科總覽（D8–D13） ---------- */
-  var SRC_TXT = { ALL: '全部來源', OPD: '門診', IPD: '住院', ER: '急診', BR: '分院', COMM: '社區', HOME: '居家', TEL: '電話／遠距', DC: '出院前（住院）', UNK: '未填（舊系統）' };
+  var SRC_TXT = { ALL: '全部來源', OPD: '門診', PHC: '藥師門診', IPD: '住院', ER: '急診', BR: '分院', COMM: '社區', HOME: '居家', TEL: '電話／遠距', DC: '出院前（住院）', UNK: '未填（舊系統）' };
   /* ================= v3.9.0 成效儀表板（v4.4：月監測五層／季檢討／分組比較／填寫完整度／疾病模組／資料效度／改善看板；舊版九分頁已移除） =================
    * 一次取回「儀表板_監測月報」長表，切換分頁、月份、維度不重抓（D07）。
    * 舊系統月份（< SPC階段切分月）不進月監測比較與季檢討（D04）；n < 門檻只顯示 n（D05）。
@@ -3381,7 +3386,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '4.9.2'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '4.9.3'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -3900,5 +3905,42 @@
     var f = $('#recForm', view);
     if (f && v50() && !f._v50) { v50Enhance(f); updateProgress(f); }
   };
+  /* ---------- v4.9.3：藥師門診、科別可搜尋下拉清單（門診／藥師門診必選清單內科別；急診不強制） ---------- */
+  function v501Dd(src) { var V = S.boot && S.boot.v501; return !!(V && V.on && V.listSrc.indexOf(src) >= 0); }
+  function v501Norm(s) { return String(s || '').replace(/[！-～]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[\s　]+/g, ''); }
+  function v501Has(v) { var n = v501Norm(v); return !!n && (S.boot.v501.depts || []).some(function (g) { return g[1].some(function (d) { return v501Norm(d) === n; }); }); }
+  function v501Attach(f) {
+    var inp = f.ward; if (!inp || inp._v501) return; inp._v501 = true;
+    var box = document.createElement('div'); box.className = 'v501dd hidden'; box.setAttribute('role', 'listbox'); box.id = 'v501dd';
+    inp.parentNode.insertBefore(box, inp.nextSibling);
+    inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-controls', 'v501dd'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-autocomplete', 'list');
+    var act = -1;
+    var opts = function () { return $$('.v501o', box); };
+    var paint = function () {
+      if (!v501Dd(f.source.value)) { box.classList.add('hidden'); inp.setAttribute('aria-expanded', 'false'); return; }
+      var q = v501Norm(inp.value), exact = v501Has(inp.value);
+      var html = (S.boot.v501.depts || []).map(function (g) {
+        var gm = !q || exact || v501Norm(g[0]).indexOf(q) >= 0;
+        var L = g[1].filter(function (d) { return gm || v501Norm(d).indexOf(q) >= 0; });
+        return L.length ? '<div class="v501g">' + esc(g[0]) + '</div>' + L.map(function (d) { return '<div class="v501o" role="option" data-v="' + esc(d) + '">' + esc(d) + '</div>'; }).join('') : '';
+      }).join('');
+      box.innerHTML = html || '<div class="v501g">查無科別，請改關鍵字（例：心臟、皮膚、兒童）</div>';
+      act = -1; box.classList.remove('hidden'); inp.setAttribute('aria-expanded', 'true');
+    };
+    var pick = function (d) { inp.value = d; box.classList.add('hidden'); inp.setAttribute('aria-expanded', 'false'); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); };
+    inp.addEventListener('focus', paint);
+    inp.addEventListener('input', function (e) { if (e.isTrusted !== false) paint(); });
+    inp.addEventListener('keydown', function (e) {
+      if (box.classList.contains('hidden')) { if (e.key === 'ArrowDown') paint(); return; }
+      var O = opts(); if (!O.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + O.length) % O.length; O.forEach(function (o, i) { o.classList.toggle('on', i === act); }); O[act].scrollIntoView({ block: 'nearest' }); }
+      else if (e.key === 'Enter') { e.preventDefault(); pick((O[act >= 0 ? act : 0]).getAttribute('data-v')); }
+      else if (e.key === 'Escape') { box.classList.add('hidden'); inp.setAttribute('aria-expanded', 'false'); }
+    });
+    box.addEventListener('mousedown', function (e) { var o = e.target.closest('.v501o'); if (o) { e.preventDefault(); pick(o.getAttribute('data-v')); } });
+    inp.addEventListener('blur', function () { setTimeout(function () { box.classList.add('hidden'); inp.setAttribute('aria-expanded', 'false'); }, 150); });
+  }
+  var __vr501 = viewRecord;
+  viewRecord = function (view) { __vr501(view); var f = $('#recForm', view); if (f && S.boot.v501 && S.boot.v501.on) v501Attach(f); };
   start();
 })();

@@ -614,3 +614,10 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 .v50nx { width: 100%; max-width: 22em; margin-top: 4px; }
 .v50fu { border-top: 1px dashed #b9c7d3; margin-top: 10px; padding-top: 8px; }
 .v50card .btn.small { margin-top: 4px; }
+
+/* v4.9.3：科別可搜尋下拉清單 */
+.v501dd { position: absolute; z-index: 30; background: #fff; border: 1px solid #b9c7d3; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); max-height: 320px; overflow-y: auto; width: min(420px, 100%); margin-top: 2px; }
+.v501g { font-size: .85em; font-weight: 700; color: #2f5d7c; background: #f1f5f8; padding: 4px 10px; position: sticky; top: 0; }
+.v501o { padding: 7px 14px; cursor: pointer; }
+.v501o:hover, .v501o.on { background: #e3edf5; }
+[data-field="ward"] { position: relative; }
