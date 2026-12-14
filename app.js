@@ -3386,7 +3386,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.2.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.4.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4287,5 +4287,133 @@
   updateProgress = function (f) { __upd52(f); if (v52() && f && f._v52) v52Sync(f); };
   var __vr52 = viewRecord;
   viewRecord = function (view) { __vr52(view); var f = $('#recForm', view); if (f && v52() && f._v51d && !f._v52) { v52Enhance(f); updateProgress(f); } };
+  /* ---------- v5.4：快速記錄大幅精簡（Sean 2026-12-14 11:50：Q-01～Q-10 全 A）
+     必填只留：病歷號、本次內容（藥品或主題）、病人聽懂了嗎；其餘預設、沿用上次或出現問題才填；
+     安全五項、病人最在意的事、開場、問病人在快速記錄不顯示（完整照護不變）。 ---------- */
+  var V54_SCN = [['COUNTER', '發藥窗口', 'OPD'], ['BED', '床邊與出院', 'IPD'], ['CONSULT', '藥物諮詢', 'OPD'], ['TEL', '電話', 'TEL']];
+  var V54_TB = [['FULL', '聽懂了'], ['PART', '部分聽懂'], ['NONE', '沒聽懂'], ['NA', '無法評估']];
+  function v54() { return !!(S.boot && S.boot.v54 && S.boot.v54.on) && v52(); }
+  function v54Key(k) { return 'v54' + k + ':' + ((S.boot && S.boot.user && S.boot.user.email) || ''); }
+  function v54Get(k) { try { return localStorage.getItem(v54Key(k)) || ''; } catch (e) { return ''; } }
+  function v54Put(k, v) { try { localStorage.setItem(v54Key(k), v); } catch (e) { /* 本機儲存不可用時不記 */ } }
+  function v54Q(f) { return !!(f && f._v54 && f.classList.contains('v46q')); }
+  function v54Enhance(f) {
+    f._v54 = { scene: v54Get('scene') || 'COUNTER', tb: '', more: false, vis: undefined, autoSrc: true };
+    f.classList.add('v54');
+    var top = $('.v46top', f);
+    top.insertAdjacentHTML('beforeend', '<div class="v54scn" data-field="v54scn" role="radiogroup" aria-label="情境"><span class="otext">情境</span>' +
+      V54_SCN.map(function (s) { return chip('v54scn', s[0], s[1], s[0] === f._v54.scene, 'radio'); }).join('') + '<span class="note">（記住上次選擇）</span></div>');
+    // 病人卡：病歷號以外收合，顯示沿用摘要
+    var sec1 = $('[data-sec="1"]', f);
+    ['source', 'ward', 'age', 'v52sex', 'poly'].forEach(function (k) { var x = $('[data-field="' + k + '"]', sec1); if (x) x.classList.add('v54opt'); });
+    var mrnBox = $('[data-field="mrn"]', sec1);
+    mrnBox.insertAdjacentHTML('afterend', '<div class="v54pt" id="v54Pt"><span id="v54PtTxt" class="note"></span> <button type="button" class="btn small ghost" id="v54PtEdit">修改病人資料（選填）</button></div>');
+    // 本次內容（主題）
+    var focus = f.pack.closest('.card'); focus.classList.add('v54keep');
+    var h2 = $('h2', focus); if (h2) h2.setAttribute('data-v54t', h2.textContent);
+    // 聽懂了嗎
+    var tbc = document.createElement('div'); tbc.className = 'card v54keep v54tbc'; tbc.setAttribute('data-field', 'v54tb');
+    tbc.innerHTML = '<h2>病人聽懂了嗎 <span class="req">*</span></h2><div class="chips seg4" role="radiogroup" aria-label="病人聽懂了嗎">' +
+      V54_TB.map(function (x) { return chip('v54tb', x[0], x[1], false, 'radio'); }).join('') + '</div>' +
+      '<div class="note" id="v54TbNote">「部分聽懂」「沒聽懂」會自動留給下一位並設回診順問。</div><div id="v54TbEx" class="hidden"></div>' +
+      '<div class="v54chk" data-field="v54chk"><span class="otext">調劑時已核對（選填）</span>' + chip('v54chk', 'ALG', '過敏') + chip('v54chk', 'RENAL', '腎肝劑量') + chip('v54chk', 'DUP', '重複用藥') + '</div>' +
+      '<div id="v54Res" class="note hidden"></div><div id="v54Fu" class="note hidden"></div>' +
+      '<button type="button" class="btn small ghost" id="v54More" aria-expanded="false">更多（選填）：用藥行為、回家要做與追蹤、逐項教回、說明、記錄時點、交班</button>';
+    focus.after(tbc);
+    // 標記保留卡：病人、藥品、主題、聽懂了嗎、裝置（有裝置藥品時自動出現）
+    sec1.classList.add('v54keep'); f.dq.closest('.card').classList.add('v54keep'); var dev = $('#devCard', f); if (dev) dev.classList.add('v54keep');
+    // 更多：用藥行為、教回逐項、說明、回家要做與追蹤、記錄時點、交班
+    [$('#behWrap', f), $('#taskWrap', f), $('#qlist', f), $('[data-field="fu"]', f), $('[data-field="v46at"]', f), $('#v50Close', f)].forEach(function (x) { var c = x && (x.id === 'v50Close' ? x : x.closest('.card')); if (c) c.classList.add('v54more'); });
+    // 底部一鍵
+    var sb = $('#submitBtn', f);
+    sb.insertAdjacentHTML('beforebegin', '<button type="button" class="btn v54go" id="v54Go">聽懂了，送出</button>');
+    $('#v54Go', f).addEventListener('click', function () { v52Radio(f, 'v54tb', 'FULL'); sb.click(); });
+    f.addEventListener('change', function (e) {
+      var n = e.target.name || '';
+      if (n === 'v54scn') { syncChip(e.target); f._v54.scene = e.target.value; v54Put('scene', e.target.value); v54Scene(f, true); updateProgress(f); }
+      else if (n === 'v54tb') { syncChip(e.target); f._v54.tb = e.target.value; updateProgress(f); }
+      else if (n === 'v54chk') syncChip(e.target);
+      else if (n === 'source' && e.isTrusted) f._v54.autoSrc = false;
+    });
+    f.addEventListener('click', function (e) {
+      if (e.target.id === 'v54PtEdit') { sec1.classList.toggle('v54ptopen'); e.target.textContent = sec1.classList.contains('v54ptopen') ? '收合病人資料' : '修改病人資料（選填）'; }
+      if (e.target.id === 'v54More') { f._v54.more = !f._v54.more; f.classList.toggle('v54open', f._v54.more); e.target.setAttribute('aria-expanded', f._v54.more ? 'true' : 'false'); }
+    });
+    v54Scene(f, false);
+  }
+  function v54Scene(f, user) {
+    var s = V54_SCN.filter(function (x) { return x[0] === f._v54.scene; })[0] || V54_SCN[0];
+    if (f._v54.autoSrc && f.source.value !== s[2] && $('option[value="' + s[2] + '"]', f.source)) { f.source.value = s[2]; f.source.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (!f.ward.value) { var w = v54Get('ward' + s[2]); if (w) { f.ward.value = w; f.ward.dispatchEvent(new Event('change', { bubbles: true })); } }
+    var h2 = $('h2[data-v54t]', f); if (h2) h2.textContent = f._v54.scene === 'CONSULT' || f._v54.scene === 'TEL' ? '本次主題（只諮詢、沒有藥品時選這裡）' : '本次主題（選了藥品會自動帶入，可改）';
+  }
+  function v54Carry(f) { // N-06／N-07：沿用此病人上次的年齡（依日期推算）、性別、品項數、科別或病房
+    var L = f._visit && (f._visit.v54 || f._visit.v52); if (f._v54.vis === L) return; f._v54.vis = L; if (!L) return;
+    if (L.age && !f.age.value) { var yrs = L.date ? Math.floor((Date.now() - Date.parse(L.date + 'T00:00:00+08:00')) / 31557600000) : 0; f.age.value = String((+L.age || 0) + Math.max(0, yrs)); f.age.dispatchEvent(new Event('input', { bubbles: true })); f.age.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (L.sex && !radio(f, 'v52sex')) v52Radio(f, 'v52sex', L.sex);
+    if (L.poly && !radio(f, 'poly')) v52Radio(f, 'poly', L.poly);
+    if (L.ward && !f.ward.value && (!L.source || L.source === f.source.value)) { f.ward.value = L.ward; f.ward.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  function v54Sync(f) {
+    if (!f._v54) return;
+    var q = v54Q(f); f.classList.toggle('v54q', q); if (!q) return;
+    v54Carry(f);
+    var src = (codes('病人來源').filter(function (c) { return c.code === f.source.value; })[0] || {}).text || '未選來源', sx = { M: '男', F: '女', U: '不提供' }[radio(f, 'v52sex')] || '';
+    var pl = (codes('用藥品項數').filter(function (c) { return c.code === radio(f, 'poly'); })[0] || {}).text || '';
+    $('#v54PtTxt', f).textContent = [src, f.ward.value, f.age.value ? f.age.value + ' 歲' : '', sx, pl ? '長期用藥 ' + pl : ''].filter(String).join('｜') + (f._visit && (f._visit.v54 || f._visit.v52) ? '（沿用上次）' : '');
+    // 殘存問題與自動追蹤提示
+    var nOpen = f._v50 && f._v50.vis && f._v50.vis.problems ? f._v50.vis.problems.length : 0, res = $('#v54Res', f);
+    res.classList.toggle('hidden', !nOpen); res.textContent = nOpen ? '上次留下 ' + nOpen + ' 條問題，未處置者預設「續留」；要改成已解決等請按「更多」。' : '';
+    var hs = f._drugs ? haState(f) : { any: false }, tb = f._v54.tb, why = [];
+    if (tb === 'PART' || tb === 'NONE') why.push(tb === 'NONE' ? '沒聽懂' : '部分聽懂'); if (hs.any) why.push('高警訊藥品或抗栓併用');
+    if (vals(f, 'behaviors').length) why.push('發現用藥行為問題');
+    var fu = $('#v54Fu', f); fu.classList.toggle('hidden', !why.length || f._fuTouched);
+    fu.textContent = why.length ? '將自動設' + (f._v54.scene === 'TEL' ? '電話追蹤' : '回診順問') + '（' + why.join('、') + '）；不需要請在「更多＞回家要做與追蹤」選本次不追蹤並選理由。' : '';
+    var ex = $('#v54TbEx', f); // 高警訊且無法評估：仍須教回例外理由（v3.6）
+    var needEx = tb === 'NA' && hs.ha && hs.ha.length;
+    ex.classList.toggle('hidden', !needEx); if (needEx && f.tbExcept && !ex.contains(f.tbExcept)) { ex.innerHTML = '<label class="f">含高警訊藥品且無法評估：請選理由 <span class="req">*</span></label>'; ex.appendChild(f.tbExcept); }
+    var go = $('#v54Go', f); if (go) go.classList.toggle('hidden', !!tb && tb !== 'FULL');
+    f._clueWarned = 1; // 快速記錄不再於送出前跳出全人線索詢問，改為卡內提示（不擋）
+    var cn = typeof v481ClueNames === 'function' && f._v481 ? v481ClueNames(f) : [], cl = $('#v54Clue', f);
+    if (!cl) { $('#v54Fu', f).insertAdjacentHTML('afterend', '<div id="v54Clue" class="note hidden"></div>'); cl = $('#v54Clue', f); }
+    cl.classList.toggle('hidden', !cn.length); cl.textContent = cn.length ? '全人線索：' + cn.join('、') + '。需要時可改用「完整照護」做全人快篩（不影響本次送出）。' : '';
+  }
+  var __col54 = collect;
+  collect = function (f, sig) {
+    var r = __col54(f, sig);
+    if (!(v54() && f && f._v54 && v54Q(f))) return r;
+    r.v54 = { scene: f._v54.scene, chk: vals(f, 'v54chk') };
+    var tb = f._v54.tb || radio(f, 'v54tb');
+    if (tb && !Object.keys(r.tbItems || {}).length) { r.firstTeachback = tb; r.teachback = tb; }
+    if (!f._fuTouched) { r.needFu = false; r.fuMode = ''; r.fuModeUi = ''; r.noFuReason = ''; }
+    r.devices = (r.devices || []).filter(function (d) { return d.verdict || Object.keys(d.results || {}).length; });
+    if (r.recTime !== 'LATE') r.recTime = 'NOW';
+    if (f.ward.value) v54Put('ward' + f.source.value, f.ward.value);
+    return r;
+  };
+  var V54_KEEP = { mrn: 1, source: 1, supervision: 1, supervisor: 1, intervention: 1, refRoles: 1, v46date: 1, visit: 1, stopReason: 1, behNote: 1, behDrugs: 1 };
+  var __lc54 = localCheck;
+  localCheck = function (r) {
+    var e = __lc54(r); if (!r.v54) return e;
+    e = e.filter(function (x) {
+      if (V54_KEEP[x.field]) return true;
+      if (x.field === 'behEval' || x.field === 'behaviors') return (r.behaviors || []).length > 0;
+      if (x.field === 'v51alg') return !!(r.v51 && r.v51.alg && r.v51.alg.st === 'HAS');
+      if (x.field === 'noFuReason') return r.fuModeUi === 'NONE';
+      if (x.field === 'tbExcept') return true;
+      return false;
+    });
+    if (!(r.drugs || []).length && !r.pack) e.push({ field: 'pack', text: '本次內容（選藥品，或只諮詢時選主題）' });
+    if (!r.firstTeachback && !r.teachback) e.push({ field: 'v54tb', text: '病人聽懂了嗎' });
+    var hfm = $('#recForm'), hs = hfm && hfm._drugs ? haState(hfm) : { ha: [] };
+    if (r.firstTeachback === 'NA' && hs.ha && hs.ha.length && !r.tbExcept) e.push({ field: 'v54tb', text: '含高警訊藥品且無法評估：教回例外理由' });
+    return e;
+  };
+  var __upd54 = updateProgress;
+  updateProgress = function (f) { __upd54(f); if (v54() && f && f._v54) v54Sync(f); };
+  var __mode54 = v46Mode;
+  v46Mode = function (f, mode) { __mode54(f, mode); if (f && f._v54) { if (mode === 'FULL') f._clueWarned = 0; updateProgress(f); } };
+  var __vr54 = viewRecord;
+  viewRecord = function (view) { __vr54(view); var f = $('#recForm', view); if (f && v54() && f._v52 && !f._v54) { v54Enhance(f); updateProgress(f); } };
   start();
 })();

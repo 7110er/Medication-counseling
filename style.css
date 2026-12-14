@@ -643,3 +643,20 @@ details.v46cat > summary, details.v46role > summary { cursor: pointer; color: va
 .v52quick { margin: 4px 0; }
 .v52chkc > .chips, .v52chkc .v52quick, .v52chkc #v51ChkSrc { display: none !important; }
 .v52coll #v51Last { display: none; }
+/* v5.4 快速記錄大幅精簡 */
+form.v54q > .card:not(.v54keep), form.v54q > details.card:not(.v54keep) { display: none; }
+form.v54q.v54open > .card.v54more { display: block; }
+form.v54q [data-sec="1"] .v54opt { display: none; }
+form.v54q [data-sec="1"].v54ptopen .v54opt { display: block; }
+form:not(.v54q) .v54scn, form:not(.v54q) .v54pt, form:not(.v54q) .v54tbc, form:not(.v54q) #v54Go { display: none !important; }
+form.v54q:not(.v54open) .v51d .orow:nth-child(n+2) { display: none; }
+form.v54q .v51d .req, form.v54q .v54opt .req { display: none; }
+.v54scn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.v54scn .otext, .v54chk .otext { font-weight: 600; margin-right: 4px; }
+.v54pt { margin: 4px 0 2px; }
+.v54tbc .seg4 { display: flex; flex-wrap: wrap; gap: 6px; }
+.v54tbc .seg4 .chip { min-width: 96px; justify-content: center; font-size: 1.02rem; }
+.v54chk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 4px; }
+#v54More { margin-top: 8px; white-space: normal; text-align: left; }
+#v54Go { margin-right: 8px; }
+@media (max-width: 600px) { .v54tbc .seg4 .chip { min-width: 0; flex: 1 1 40%; } }
