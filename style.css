@@ -660,3 +660,33 @@ form.v54q .v51d .req, form.v54q .v54opt .req { display: none; }
 #v54More { margin-top: 8px; white-space: normal; text-align: left; }
 #v54Go { margin-right: 8px; }
 @media (max-width: 600px) { .v54tbc .seg4 .chip { min-width: 0; flex: 1 1 40%; } }
+/* v5.5：完整照護精準化 */
+form.v55f .v55off, form.v55f .v55hide { display: none !important; }
+form.v55f #v51Pri .req, form.v55f [data-field="actions"] > label .req, form.v55f #respReq, form.v55f #v51VacBox .req { display: none; }
+form.v55f:not(.v55na) [data-field="v51alg"] > label .req, form.v55f:not(.v55renal) [data-field="v51renal"] .req { display: none; }
+#v55Fu { margin: 0 0 8px; }
+#v55Hint { margin-top: 8px; }
+/* v5.5：成效儀表板五頁 */
+.d55old .d39top { display: none; }
+.d55ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.d55qual { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; font-size: .92rem; }
+.d55q { background: #eef2f6; border-radius: 4px; padding: 2px 8px; }
+.d55q.warn { background: #fdecc8; color: #7a4b00; font-weight: 600; }
+.d55tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 12px; }
+.d55t { background: #fff; border: 1px solid #d6dde5; border-radius: 6px; padding: 10px 12px; }
+.d55t small { color: #4a5868; display: block; }
+.d55t .v { font-size: 1.7rem; font-weight: 700; color: #1f3b57; line-height: 1.3; }
+.d55c h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.d55todo li { margin: 4px 0; } .d55todo .note { margin-left: 6px; }
+.d55flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.d55flow > div { background: #f4f7fa; border-radius: 6px; padding: 8px 12px; text-align: center; min-width: 96px; }
+.d55flow b { display: block; font-size: 1.3rem; } .d55flow small { color: #4a5868; }
+.d55svg { width: 100%; max-width: 720px; height: auto; }
+.d55ln { fill: none; stroke: #2f6690; stroke-width: 2; } .d55svg circle { fill: #2f6690; }
+.d55med { stroke: #8a99a8; stroke-dasharray: 4 3; } .d55ax { font-size: 11px; fill: #4a5868; }
+.d55bars { display: grid; gap: 4px; max-width: 640px; }
+.d55br { display: grid; grid-template-columns: 140px 1fr 48px; align-items: center; gap: 6px; font-size: .92rem; }
+.d55br i { display: block; height: 12px; background: #5b8db8; border-radius: 2px; }
+.d55acc .d55th1 td { border-top: 2px solid #9fb0c2; }
+.d55c .t39 { max-width: 100%; } .d55c { overflow-x: auto; }
+@media print { body.d55printacc * { visibility: hidden; } body.d55printacc #d55acc, body.d55printacc #d55acc * { visibility: visible; } body.d55printacc #d55acc { position: absolute; left: 0; top: 0; width: 100%; } }

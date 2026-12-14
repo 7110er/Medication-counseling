@@ -2669,7 +2669,7 @@
       var D = S.mon.d, T = [['MON', '月監測'], ['QTR', '季檢討'], ['GRP', '分組比較'], ['CMP', '填寫完整度']];
       if (D.v44) { T.push(['MOD', '疾病模組']); if (D.canValid) T.push(['VAL', '資料效度']); }
       T.push(['KB', '改善看板']);
-      if (v46() && v46Lv() <= 2) T.unshift(['MY', '我的摘要']); // v4.6 D09：一般藥師預設看本人摘要，完整儀表板仍可切換
+      if (v46() && (v46Lv() <= 2 || S.d39 === 'MY')) T.unshift(['MY', '我的摘要']); // v4.6 D09：一般藥師預設看本人摘要，完整儀表板仍可切換
       V = S.d39 && T.some(function (t) { return t[0] === S.d39; }) ? S.d39 : (T[0][0] === 'MY' ? 'MY' : 'MON');
       $('#d39tabs').innerHTML = T.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (V === x[0]) + '" data-d39="' + x[0] + '" class="' + (V === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
       $$('[data-d39]', view).forEach(function (b) { b.addEventListener('click', function () {
@@ -3386,7 +3386,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.4.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.5.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4415,5 +4415,294 @@
   v46Mode = function (f, mode) { __mode54(f, mode); if (f && f._v54) { if (mode === 'FULL') f._clueWarned = 0; updateProgress(f); } };
   var __vr54 = viewRecord;
   viewRecord = function (view) { __vr54(view); var f = $('#recForm', view); if (f && v54() && f._v52 && !f._v54) { v54Enhance(f); updateProgress(f); } };
+
+  /* ---------- v5.5：完整照護精準化（Sean 2026-12-14 13:43：F-01～F-11 全 A）
+   * 常駐必填：病歷號、主要疾病、每藥本次狀態、重複交互查核、用藥行為評估、教回；其餘條件必填（新藥／調整、疾病、追蹤）或預設。
+   * 疾病別刪除項（S.boot.v55.off）不顯示；追蹤未手動設定時由後端依規則自動判定；殘存問題預設續留。
+   * D-09：快速記錄遇新藥高警訊、出院前、長期用藥 ≥10 項、上次教回未過，提示改用完整照護（不強制）。 */
+  function v55() { return !!(S.boot && S.boot.v55 && S.boot.v55.on) && v52(); }
+  function v55F(f) { return !!(f && f._v52 && f.classList.contains('v46') && !f.classList.contains('v46q')); }
+  function v55NA(f) { return Object.keys(f._v51d || {}).some(function (c) { var x = f._v51d[c]; return x && (x.st === 'NEW' || x.st === 'ADJ') && (f._drugs || []).indexOf(c) >= 0; }); }
+  function v55In(list, v) { return (list || []).indexOf(v) >= 0; }
+  function v55Trig(f, r) {
+    var tb = r.tbItems || {}, hs = f && f._drugs ? haState(f) : { any: false };
+    return r.firstTeachback === 'PART' || r.firstTeachback === 'NONE' || Object.keys(tb).some(function (k) { return tb[k] === 'N' || tb[k] === 'P'; }) ||
+      (r.behaviors || []).length > 0 || (r.issues || []).length > 0 || !!hs.any || (r.devices || []).some(function (d) { return d.verdict === 'FAIL' || d.verdict === 'PARTIAL'; });
+  }
+  function v55Hide(el, on) { if (el) el.classList.toggle('v55hide', !!on); }
+  function v55Style() {
+    if (document.getElementById('v55css')) return;
+    var B = S.boot.v55, sel = [];
+    (B.off || []).forEach(function (c) { ['l0_', 'l1_', 'task_'].forEach(function (p) { sel.push('form.v55f .orow:has(input[name="' + p + c + '"])'); }); });
+    sel.push('form.v55f .v51d .orow:has(input[name^="v51say_"])');
+    var st = document.createElement('style'); st.id = 'v55css'; st.textContent = sel.join(',\n') + ' { display: none !important; }'; document.head.appendChild(st);
+  }
+  function v55Sync(f) {
+    v55Style();
+    var B = S.boot.v55, full = v55F(f), pack = f.pack ? f.pack.value : '';
+    f.classList.toggle('v55f', full);
+    if (!full) return v55QuickHint(f);
+    if (f._v54 && typeof v54Carry === 'function') v54Carry(f);
+    (B.off || []).forEach(function (c) { ['l0_', 'l1_', 'task_'].forEach(function (p) { var x = $('input[name="' + p + c + '"]', f); if (x) { var row = x.closest('.orow'); if (row) row.classList.add('v55off'); } }); });
+    v55Hide($('#kvBox', f), v55In(B.kvOff, pack));
+    var na = v55NA(f), age = parseInt(f.age.value, 10);
+    f.classList.toggle('v55na', na); f.classList.toggle('v55renal', na || v55In(B.renal, pack));
+    v55Hide($('#v51PregBox', f), !(na && age >= 12 && age <= 55));
+    v55Hide($('#v51RouteBox', f), !v55In(B.swallow, pack));
+    v55Hide($('#v51VacBox', f), !v55In(B.vac, pack));
+    v55Hide($('[data-field="v51hep"]', f), true);
+    v55Hide($('[data-field="v52sex"]', f), true);
+    $$('input[name^="v51say_"]', f).forEach(function (x) { var row = x.closest('.orow'); if (row) row.classList.add('v55off'); });
+    var fb = $('#v55Fu', f), fuCard = $('[data-field="fu"]', f);
+    if (!fb && fuCard) { fuCard.insertAdjacentHTML('afterbegin', '<div id="v55Fu" class="note"></div>'); fb = $('#v55Fu', f); }
+    if (fb) { fb.classList.toggle('hidden', !!f._fuTouched); fb.textContent = '尚未手動設定追蹤：送出時依規則自動判定（教回未過、用藥行為或問題、高警訊或抗栓併用、裝置未通過 → 回診順問；都沒有 → 本次不追蹤）。要自己設定請直接點選下方追蹤方式。'; }
+  }
+  function v55QuickHint(f) {
+    if (!f._v54) return;
+    var box = $('#v55Hint', f), tbc = $('.v54tbc', f);
+    if (!box && tbc) { tbc.insertAdjacentHTML('beforeend', '<div id="v55Hint" class="msg info hidden"></div>'); box = $('#v55Hint', f); }
+    if (!box) return;
+    var why = [], hs = f._drugs ? haState(f) : { ha: [] };
+    if ((hs.ha || []).some(function (c) { var x = (f._v51d || {})[c]; return x && x.st === 'NEW'; })) why.push('新開立高警訊藥品');
+    if (f.source && f.source.value === 'DC') why.push('出院前');
+    if (radio(f, 'poly') === 'GE10') why.push('長期用藥 ≥10 項');
+    var vis = f._visit || {}; if ((vis.problems || []).some(function (p) { return /^TB/.test(p.src || p.key || '') || /聽懂|教回/.test(p.text || ''); })) why.push('上次教回未過');
+    box.classList.toggle('hidden', !why.length);
+    box.textContent = why.length ? '建議改用「完整照護」（' + why.join('、') + '）：可逐項教回並留下疾病別評估；不改也可送出。' : '';
+  }
+  var __col55 = collect;
+  collect = function (f, sig) {
+    var r = __col55(f, sig);
+    if (!(v55() && f && v55F(f))) return r;
+    r.v55 = { fuAuto: !f._fuTouched };
+    if (!f._fuTouched) { r.needFu = false; r.fuMode = ''; r.fuModeUi = ''; r.noFuReason = ''; }
+    if (r.v52) r.v52.sex = r.v52.sex || '';
+    if (r.v51 && r.v51.drugs) Object.keys(r.v51.drugs).forEach(function (c) { if (r.v51.drugs[c]) r.v51.drugs[c].say = r.v51.drugs[c].say || ''; });
+    (S.boot.v55.off || []).forEach(function (c) { if (r.tasks) delete r.tasks[c]; if (r.l0) delete r.l0[c]; if (r.assess) delete r.assess[c]; });
+    if (v55In(S.boot.v55.kvOff, r.pack)) r.keyValue = '';
+    return r;
+  };
+  var __lc55 = localCheck;
+  localCheck = function (r) {
+    var e = __lc55(r); if (!r.v55) return e;
+    var f = $('#recForm'), B = S.boot.v55, na = f ? v55NA(f) : true, trig = v55Trig(f, r), fuSet = !r.v55.fuAuto;
+    return e.filter(function (x) {
+      var t = x.text || '';
+      if (x.field === 'v51pri' || x.field === 'v51con' || x.field === 'v52sex' || x.field === 'response' || x.field === 'v50disp') return false;
+      if (t === '過敏史') return na;
+      if (t === '腎功能劑量核對') return na || v55In(B.renal, r.pack);
+      if (/^懷孕／哺乳/.test(t)) return na;
+      if (t === '吞嚥與給藥途徑') return v55In(B.swallow, r.pack);
+      if (/^疫苗：/.test(t) || /：病人能說出$/.test(t) || (x.field === 'screen' && /^全人快篩：/.test(t))) return false;
+      if (x.field === 'actions' && /^病人回家要做（或/.test(t)) return false;
+      if (x.field === 'fu' && !fuSet) return false;
+      if (x.field === 'ward' && /^(科別（門診|病房（住院)/.test(t)) return fuSet ? r.needFu !== false && r.fuModeUi !== 'NONE' : trig;
+      return true;
+    });
+  };
+  var __upd55 = updateProgress;
+  updateProgress = function (f) { __upd55(f); if (v55() && f && f._v52) v55Sync(f); };
+  var __mode55 = v46Mode;
+  v46Mode = function (f, mode) { __mode55(f, mode); if (v55() && f && f._v52) updateProgress(f); };
+
+  /* ---------- v5.5：成效儀表板五頁（D-01～D-14；Sean 2026-12-14 13:51 全 A）
+   * 資料：dashHce（平台「儀表板_全人用藥教育」，與桃e 同一份 HceCore 計算）；件數＝分子、加權件數＝分母。
+   * 頁：本月｜本季｜分析｜疾病｜我的｜改善看板（我的、改善看板、季檢討紀錄、高齡照護沿用既有畫面）。
+   * 小分母：<5 只列件數；5–19 附 95% CI（Wilson）；≥20 列比率。 */
+  var __vd55 = viewDashboard;
+  var D55_SRC = { OPD: '門診', PHC: '藥師門診', IPD: '住院', DC: '出院前', ER: '急診', TEL: '電話／遠距', BR: '分院', COMM: '社區', HOME: '居家', UNK: '未填' };
+  var D55_SCN = { COUNTER: '發藥窗口', BED: '病房給藥', CONSULT: '諮詢室', TEL: '電話' };
+  var D55_TRIG = { TB: '教回未過', BEH: '用藥行為', ISS: '發現問題', HA: '高警訊', AP_OAC: '抗栓併用', DEV: '裝置未過', '無觸發': '無觸發（不追蹤）' };
+  var D55_THEMES = [
+    ['交付前主動指導並確認瞭解（評量 1）', [['E-04Q', '首次教回聽懂率（整筆）'], ['E-04', '教回逐項首次答對率（完整照護）'], ['E-14Q', '新藥指導（件）', 'n'], ['E-14', '新藥／調整六要素完整說明（件）', 'x']]],
+    ['修正不當用藥行為並留紀錄（目的 3）', [['E-06', '新發現用藥問題（件）', 'n'], ['B2', '不當用藥行為發現率'], ['B3', '介入接受率'], ['E-08', '問題確認解決率']]],
+    ['後續追蹤評估與統計檢討（評量 2、3）', [['E-09', '追蹤到期完成率'], ['F3', '電話追蹤 7 日內完成率'], ['E-24', '自動追蹤觸發（件）', 'auto']]],
+    ['多重用藥加強溝通（評量 4）', [['E-12M', '多重用藥病人加強溝通率（完整照護）'], ['M2', '多重用藥者首次聽懂率'], ['E-12P', '列印用藥清單（件）', 'n']]],
+    ['長期用藥監測：重複用藥與交互作用（目的 1）', [['E-13', '重複用藥／交互作用查核（件）', 'x'], ['E-13F', '查有重複或交互作用（件）', 'n'], ['E-23', '快速記錄調劑時核對重複用藥記錄率（選填）']]],
+    ['多元諮詢管道', [['E-15', '病人來源組成', 'src'], ['E-22', '情境組成', 'scn']]]
+  ];
+  function d55Wilson(x, n) { if (!n) return null; var z = 1.96, p = x / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, c - h), Math.min(1, c + h)]; }
+  function d55Pct(v) { return Math.round(v * 1000) / 10 + '%'; }
+  function d55Rate(o) {
+    if (!o || !o.d) return '<span class="note">無資料</span>';
+    if (o.d < 5) return o.n + '／' + o.d + ' <span class="note">（分母 &lt;5 不算比率）</span>';
+    var r = d55Pct(o.n / o.d), ci = o.d < 20 ? d55Wilson(o.n, o.d) : null;
+    return '<b>' + r + '</b> <span class="note">' + o.n + '／' + o.d + (ci ? '；95% CI ' + d55Pct(ci[0]) + '–' + d55Pct(ci[1]) : '') + '</span>';
+  }
+  function d55Idx(d) {
+    var M = {}, months = {};
+    d.rows.forEach(function (r) {
+      var ym = r[0], dim = r[1], k = r[2]; if (!/^\d{4}-\d{2}$/.test(ym) && ym !== '核對') return;
+      ((M[dim] = M[dim] || {})[k] = M[dim][k] || {})[ym] = [r[3], r[4] === '' ? 0 : r[4]];
+      if (dim === '指標' && k === 'E-00' && ym > '1900-01') months[ym] = 1;
+    });
+    return { M: M, months: Object.keys(months).sort() };
+  }
+  function d55V(X, dim, key, yms) { var o = { n: 0, d: 0 }, z = X.M[dim] && X.M[dim][key]; if (!z) return o; yms.forEach(function (y) { var a = z[y]; if (a) { o.n += a[0]; o.d += a[1]; } }); return o; }
+  function d55Sub(X, dim, prefix, yms) { var out = {}, z = X.M[dim] || {}; Object.keys(z).forEach(function (k) { if (k.indexOf(prefix) !== 0) return; var o = d55V(X, dim, k, yms); if (o.n || o.d) out[k.slice(prefix.length)] = o; }); return out; }
+  function d55Q(ym) { return ym.slice(0, 4) + 'Q' + Math.ceil(+ym.slice(5, 7) / 3); }
+  function d55QMonths(q) { var y = q.slice(0, 4), k = +q.slice(5); return [1, 2, 3].map(function (i) { return y + '-' + ('0' + ((k - 1) * 3 + i)).slice(-2); }); }
+  function d55Shift(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + ('0' + (m + 1)).slice(-2); }
+  function d55Names(X) { var o = {}; Object.keys(X.M['名稱'] || {}).forEach(function (k) { var p = k.split('｜'); if (p.length >= 3) o[p[1]] = p.slice(2).join('｜'); }); return o; }
+  function d55Card(title, sub, body, id) { return '<section class="card d55c"' + (id ? ' id="' + id + '"' : '') + '><h3>' + esc(title) + (sub ? ' <span class="note">' + esc(sub) + '</span>' : '') + '</h3>' + body + '</section>'; }
+  function d55Line(X, key, months, label) {
+    var pts = months.map(function (m) { return d55V(X, '指標', key, [m]).n; }); if (!pts.length) return '';
+    var W = 640, H = 150, P = 28, mx = Math.max.apply(null, pts.concat([1])), sx = function (i) { return P + i * (W - 2 * P) / Math.max(1, pts.length - 1); }, sy = function (v) { return H - P - v / mx * (H - 2 * P); };
+    var s = pts.slice().sort(function (a, b) { return a - b; }), med = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+    var path = pts.map(function (v, i) { return (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1); }).join(' ');
+    return '<svg class="d55svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '"><line x1="' + P + '" x2="' + (W - P) + '" y1="' + sy(med) + '" y2="' + sy(med) + '" class="d55med"/>' +
+      '<path d="' + path + '" class="d55ln"/>' + pts.map(function (v, i) { return '<circle cx="' + sx(i) + '" cy="' + sy(v) + '" r="3"><title>' + months[i] + '：' + v + '</title></circle>'; }).join('') +
+      '<text x="' + P + '" y="14" class="d55ax">' + esc(months[0]) + '</text><text x="' + (W - P) + '" y="14" text-anchor="end" class="d55ax">' + esc(months[months.length - 1]) + '</text>' +
+      '<text x="' + (W - P) + '" y="' + (sy(med) - 4) + '" text-anchor="end" class="d55ax">中位數 ' + med + '</text></svg>';
+  }
+  function d55Bars(obj, lab, max) {
+    var ks = Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, max || 12), mx = Math.max.apply(null, ks.map(function (k) { return obj[k]; }).concat([1]));
+    return ks.length ? '<div class="d55bars">' + ks.map(function (k) { return '<div class="d55br"><span>' + esc(lab(k)) + '</span><i style="width:' + Math.round(obj[k] / mx * 100) + '%"></i><b>' + obj[k] + '</b></div>'; }).join('') + '</div>' : '<div class="note">無資料</div>';
+  }
+  function d55Val(X, code, yms, kind) {
+    if (code === 'E-12M') { var a = d55V(X, '指標×族群', 'E-12｜<65｜多重', yms), b = d55V(X, '指標×族群', 'E-12｜65+｜多重', yms); return d55Rate({ n: a.n + b.n, d: a.d + b.d }); }
+    if (kind === 'n') return d55V(X, '指標', code, yms).n + ' 件';
+    if (kind === 'x') { var o = d55V(X, '指標', code, yms); return o.n + ' 件' + (o.d ? ' <span class="note">（分母 ' + o.d + '；完整照護必填，僅作佐證）</span>' : ''); }
+    if (kind === 'src' || kind === 'scn' || kind === 'auto') {
+      var sub = kind === 'src' ? d55Sub(X, '指標×來源', 'E-01｜', yms) : kind === 'scn' ? d55Sub(X, '指標×情境', 'E-22｜', yms) : d55Sub(X, '指標×自動追蹤', 'E-24｜', yms), t = 0;
+      Object.keys(sub).forEach(function (k) { t += sub[k].n; }); if (!t) return '<span class="note">無資料</span>';
+      var L = kind === 'src' ? D55_SRC : kind === 'scn' ? D55_SCN : D55_TRIG;
+      return Object.keys(sub).sort(function (x, y) { return sub[y].n - sub[x].n; }).map(function (k) { return esc(L[k] || k) + ' ' + (kind === 'auto' ? sub[k].n + ' 件' : Math.round(sub[k].n / t * 100) + '%'); }).join('、');
+    }
+    return d55Rate(d55V(X, '指標', code, yms));
+  }
+  function d55Quality(X, yms) {
+    var it = [['E-20｜NOAGE', '缺年齡', 0.2], ['E-20｜NODEPT', '門診缺科別', 0.2], ['E-20｜NOWARD', '住院缺病房', 0.2], ['E-20｜LATE', '事後補登', 0.3], ['E-20｜QUICK', '快速記錄', 2]];
+    var h = it.map(function (z) { var o = d55V(X, '指標×可信度', z[0], yms); if (!o.d) return ''; var r = o.n / o.d; return '<span class="d55q' + (o.d >= 20 && r > z[2] ? ' warn' : '') + '">' + z[1] + ' ' + d55Pct(r) + '</span>'; }).join('');
+    var f = d55V(X, '指標', 'E-25', yms); if (f.d) h += '<span class="d55q">完整照護 ' + d55Pct(f.n / f.d) + '（' + f.n + ' 筆）</span>';
+    return '<div class="d55qual" role="status">資料品質：' + (h || '<span class="note">無資料</span>') + '</div>';
+  }
+  function d55Twin(d) { var t = d.twin; if (!t || t.state === '一致') return ''; return '<div class="msg warn">兩站核對：' + esc(t.state) + (t.twin ? '（本站 ' + esc(t.mine) + '｜桃e ' + esc(t.twin) + '）' : '') + '。兩站最後彙總時間不同時可能暫時不一致；持續不一致請通知管理者。</div>'; }
+  function d55Check(d) { var r = d.rows.filter(function (x) { return x[0] === '核對'; })[0]; return r ? '<span class="note">核對碼：' + esc(r[2]) + (d.twin ? '｜桃e：' + esc(d.twin.state) : '') + '</span>' : ''; }
+
+  function d55Month(view, d, X) {
+    var now = today().slice(0, 7), ms = X.months.filter(function (m) { return m <= now; }), ym = S.d55m && ms.indexOf(S.d55m) >= 0 ? S.d55m : ms[ms.length - 1];
+    if (!ym) { view.innerHTML = '<div class="empty">尚無資料</div>'; return; }
+    var y1 = [ym], pm = d55Shift(ym, -1), part = ym === now;
+    var e1 = d55V(X, '指標', 'E-01', y1), e4 = d55V(X, '指標', 'E-04Q', y1), e6 = d55V(X, '指標', 'E-06', y1), e9 = d55V(X, '指標', 'E-09', y1);
+    var tile = function (t, v, f) { return '<div class="d55t"><small>' + esc(t) + '</small><div class="v">' + v + '</div><div class="note">' + f + '</div></div>'; };
+    var snap = function (k) { var z = X.M['快照'] && X.M['快照'][k]; if (!z) return 0; var ks = Object.keys(z).sort(); return z[ks[ks.length - 1]][0]; };
+    var todo = [], tgtRows = [];
+    if (snap('E-09｜到期未完成')) todo.push(['到期未完成追蹤 ' + snap('E-09｜到期未完成') + ' 件', '到「待追蹤」補追蹤']);
+    if (snap('E-07｜久未解決')) todo.push(['久未解決問題 ' + snap('E-07｜久未解決') + ' 件（續留 ≥3 次或 >30 天）', '接手時優先處理或回饋醫師']);
+    if (e4.d >= 20 && e4.n / e4.d < 0.7) todo.push(['首次教回聽懂率 ' + d55Pct(e4.n / e4.d) + '（低於 70%）', '本月衛教加強教回']);
+    var na = d55V(X, '指標×可信度', 'E-20｜NOAGE', y1); if (na.d >= 20 && na.n / na.d > 0.2) todo.push(['缺年齡 ' + d55Pct(na.n / na.d), '高齡與多重用藥指標僅供參考']);
+    Object.keys(d.packs).forEach(function (pk) { var p = d.packs[pk]; if (!p.tgt || p.type !== '疾病面向' || !p.pharm) return; var a = d55V(X, '指標×面向', 'E-01｜' + pk, y1).n; tgtRows.push([pk, p.name, a, p.tgt]); if (!part && a < p.tgt * 0.5) todo.push([p.name + '：' + a + '／目標 ' + p.tgt + ' 人次（未達一半）', '確認是否有服務但未登錄']); });
+    var flow = [['指導人次', e1.n], ['新發現用藥問題', e6.n], ['本月確認解決', d55V(X, '指標', 'E-08', y1).n], ['追蹤到期', e9.d], ['已完成', e9.n]];
+    var st = ['0-7', '8-30', '31+'].map(function (k) { return '<span class="d55q">未結 ' + k + ' 天：' + snap('E-07｜' + k) + '</span>'; }).join('') +
+      '<span class="d55q">7 天內到期：' + snap('E-09｜7天內到期') + '</span><span class="d55q">未接通 2 次：' + snap('E-09｜未接通2次') + '</span>';
+    view.innerHTML = '<div class="card no-print d55ctl"><label>月份 <select id="d55m">' + ms.slice().reverse().map(function (m) { return '<option value="' + m + '"' + (m === ym ? ' selected' : '') + '>' + m + (m === now ? '（進行中）' : '') + '</option>'; }).join('') + '</select></label> ' + d55Check(d) + '</div>' +
+      d55Twin(d) + (part ? '<div class="msg info">進行中月份：數字截至 ' + esc(String(d.at || '最後彙總').slice(0, 16).replace('T', ' ')) + '，不與前月比較。</div>' : '') + d55Quality(X, y1) +
+      '<div class="d55tiles">' + tile('指導人次', String(e1.n), part ? '進行中' : '上月 ' + d55V(X, '指標', 'E-01', [pm]).n) + tile('首次教回聽懂率', e4.d ? (e4.d < 5 ? e4.n + '／' + e4.d : d55Pct(e4.n / e4.d)) : '—', e4.d ? e4.n + '／' + e4.d + ' 筆' : '無資料') +
+        tile('新發現用藥問題', e6.n + ' 件', '不含回填') + tile('追蹤到期完成率', e9.d ? (e9.d < 5 ? e9.n + '／' + e9.d : d55Pct(e9.n / e9.d)) : '—', e9.d ? e9.n + '／' + e9.d + ' 件到期' : '本月無到期') + '</div>' +
+      d55Card('本月要處理的事', ym, todo.length ? '<ol class="d55todo">' + todo.slice(0, 6).map(function (t) { return '<li><b>' + esc(t[0]) + '</b><span class="note">→ ' + esc(t[1]) + '</span></li>'; }).join('') + '</ol>' : '<div class="msg ok">沒有需要處理的警示</div>') +
+      d55Card('照護流程', '指導→發現問題→解決→追蹤', '<div class="d55flow">' + flow.map(function (f) { return '<div><b>' + f[1] + '</b><small>' + esc(f[0]) + '</small></div>'; }).join('<span>→</span>') + '</div>') +
+      d55Card('待辦存量', '彙總當下（不隨月份切換）', '<div class="d55qual">' + st + '</div>') +
+      d55Card('指導人次逐月', '近 24 個月；虛線＝中位數', d55Line(X, 'E-01', X.months.filter(function (m) { return m <= ym; }).slice(-24), '指導人次逐月')) +
+      d55Card('疾病面向人次對每月目標', ym, tgtRows.length ? '<table class="t39"><thead><tr><th>疾病</th><th>本月人次</th><th>每月目標</th><th>達成</th></tr></thead><tbody>' + tgtRows.sort(function (a, b) { return a[2] / a[3] - b[2] / b[3]; }).map(function (r) { return '<tr><td>' + esc(r[1]) + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td><td>' + d55Pct(r[2] / r[3]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="note">未設定每月目標</div>');
+    $('#d55m', view).addEventListener('change', function (e) { S.d55m = e.target.value; d55Month(view, d, X); });
+  }
+  function d55Quarter(view, d, X, old) {
+    var now = today().slice(0, 7), qs = {}; X.months.forEach(function (m) { qs[d55Q(m)] = 1; }); var ql = Object.keys(qs).sort(), cq = d55Q(now);
+    var q = S.d55q && ql.indexOf(S.d55q) >= 0 ? S.d55q : (ql.filter(function (x) { return x < cq; }).pop() || ql[ql.length - 1]);
+    if (!q) { view.innerHTML = '<div class="empty">尚無資料</div>'; return; }
+    var pq = ql[ql.indexOf(q) - 1], Y = d55QMonths(q), P = pq ? d55QMonths(pq) : null, nm = d55Names(X);
+    var rows = ''; D55_THEMES.forEach(function (th) { th[1].forEach(function (z, i) { rows += '<tr' + (i ? '' : ' class="d55th1"') + '><td>' + (i ? '' : esc(th[0])) + '</td><td>' + esc(z[1]) + '</td><td>' + d55Val(X, z[0], Y, z[2]) + '</td><td>' + (P ? d55Val(X, z[0], P, z[2]) : '—') + '</td></tr>'; }); });
+    var items = d55Sub(X, '指標×教回', 'E-04｜', Y), low = Object.keys(items).filter(function (k) { return items[k].d >= 5; }).sort(function (a, b) { return items[a].n / items[a].d - items[b].n / items[b].d; }).slice(0, 8);
+    var dev = d55Sub(X, '指標×裝置', 'E-05｜', Y), dl = Object.keys(dev).sort(function (a, b) { return dev[b].d - dev[a].d; }).slice(0, 8);
+    var res = d55Sub(X, '指標×殘存', 'E-10｜', Y), RN = { KEEP: '仍存在（續留）', RESOLVED: '已解決', REFERRED: '已轉介', DECLINED: '病人拒絕', NOTPROB: '確認非問題', SKIP: '本次未處理' }, rc = {}; Object.keys(res).forEach(function (k) { rc[k] = res[k].n; });
+    var focus = [];
+    low.slice(0, 3).forEach(function (k) { if (items[k].d >= 20) focus.push('教回項目「' + (nm[k] || k) + '」首次答對 ' + d55Pct(items[k].n / items[k].d)); });
+    var e8a = d55V(X, '指標', 'E-08', Y), e8b = P ? d55V(X, '指標', 'E-08', P) : null; if (e8b && e8a.d >= 20 && e8b.d >= 20 && e8a.n / e8a.d < e8b.n / e8b.d - 0.1) focus.push('問題確認解決率由 ' + d55Pct(e8b.n / e8b.d) + ' 降到 ' + d55Pct(e8a.n / e8a.d));
+    var g = d55V(X, '指標×族群', 'E-12｜65+｜多重', Y); if (g.d >= 20 && g.n / g.d < 0.7) focus.push('65 歲以上多重用藥病人加強溝通 ' + d55Pct(g.n / g.d));
+    var f25 = d55V(X, '指標', 'E-25', Y); if (f25.d >= 20 && f25.n / f25.d < 0.05) focus.push('完整照護僅 ' + d55Pct(f25.n / f25.d) + '：疾病別指標分母不足');
+    view.innerHTML = '<div class="card no-print d55ctl"><label>季 <select id="d55q">' + ql.slice().reverse().map(function (x) { return '<option' + (x === q ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label> <button type="button" class="btn small ghost" id="d55print">列印評鑑佐證</button> ' + d55Check(d) + '</div>' +
+      (q === cq ? '<div class="msg info">本季進行中，與上季比較僅供參考。</div>' : '') + d55Quality(X, Y) +
+      d55Card('本季重點', q + (pq ? '｜對照 ' + pq : ''), focus.length ? '<ul>' + focus.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<div class="msg ok">本季沒有觸發檢討規則</div>') +
+      d55Card('評鑑主題：本季佐證', '依病人用藥教育評鑑要求對位；條號待補【未經查證】', '<table class="t39 d55acc"><thead><tr><th>評鑑主題</th><th>指標</th><th>本季</th><th>上季</th></tr></thead><tbody>' + rows + '</tbody></table>', 'd55acc') +
+      d55Card('病人理解：首次答對最低的教回項目', '分母 ≥5 才列', low.length ? '<table class="t39"><thead><tr><th>教回項目</th><th>首次答對</th></tr></thead><tbody>' + low.map(function (k) { return '<tr><td>' + esc(nm[k] || k) + '</td><td>' + d55Rate(items[k]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="note">本季逐項教回不足（逐項教回只在完整照護）</div>') +
+      d55Card('裝置首次指導通過率', '', dl.length ? '<table class="t39"><tbody>' + dl.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + d55Rate(dev[k]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="note">無資料</div>') +
+      d55Card('連貫照護', '接手時殘存問題處置；跨藥師接手', d55Bars(rc, function (k) { return RN[k] || k; }) + '<div class="note">跨藥師接手比例：' + d55Rate(d55V(X, '指標', 'E-11', Y)) + '</div>') +
+      d55Card('季檢討紀錄（決議與 PDSA）', '', '<button type="button" class="btn small" id="d55qtrOld">開啟季檢討紀錄與連貫性照護明細</button><div id="d55old"></div>');
+    $('#d55q', view).addEventListener('change', function (e) { S.d55q = e.target.value; d55Quarter(view, d, X, old); });
+    $('#d55print', view).addEventListener('click', function () { document.body.classList.add('d55printacc'); window.print(); setTimeout(function () { document.body.classList.remove('d55printacc'); }, 500); });
+    $('#d55qtrOld', view).addEventListener('click', function () { S.d39 = 'QTR'; old($('#d55old', view)); });
+  }
+  function d55Analysis(view, d, X) {
+    var ms = X.months, to = S.d55to && ms.indexOf(S.d55to) >= 0 ? S.d55to : ms[ms.length - 1], fr = S.d55fr && ms.indexOf(S.d55fr) >= 0 ? S.d55fr : ms[Math.max(0, ms.length - 12)];
+    var Y = ms.filter(function (m) { return m >= fr && m <= to; });
+    var codes = Object.keys(X.M['指標'] || {}).sort();
+    var NAME = { 'E-00': '紀錄筆數', 'E-01': '指導人次', 'E-02': '完整紀錄率（舊，已停用）', 'E-03': '藥師查核缺口率', 'E-04': '教回逐項首次答對率', 'E-04Q': '首次教回聽懂率', 'E-05': '裝置首次通過率', 'E-06': '新發現用藥問題', 'E-08': '問題確認解決率', 'E-09': '追蹤到期完成率', 'E-11': '跨藥師接手比例', 'E-12P': '列印用藥清單', 'E-13': '重複交互查核（完整照護）', 'E-13F': '查有重複或交互', 'E-14': '新藥六要素完整說明', 'E-14Q': '新藥件數', 'E-18D': '住院人次', 'E-18N': '住院人次有病房碼', 'E-21': '急症分流', 'E-23': '調劑時核對重複用藥', 'E-25': '完整照護占比', B2: '不當用藥行為發現率', B3: '介入接受率', M2: '多重用藥者首次聽懂率', F3: '電話追蹤 7 日內完成率' };
+    var tb = '<table class="t39" id="d55all"><thead><tr><th>代碼</th><th>指標</th><th>分子</th><th>分母</th><th>比率</th></tr></thead><tbody>' + codes.map(function (c) { var o = d55V(X, '指標', c, Y); return '<tr><td>' + esc(c) + '</td><td>' + esc(NAME[c] || c) + '</td><td>' + o.n + '</td><td>' + (o.d || '') + '</td><td>' + (o.d ? d55Rate(o) : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+    var GK = [['E-01', '指導人次', '指標×面向'], ['E-04Q', '首次教回聽懂率', '指標×面向'], ['E-04', '教回逐項首次答對率', '指標×面向'], ['E-08', '問題確認解決率', '指標×面向'], ['E-25', '完整照護占比', '指標×面向']];
+    var gk = S.d55g || 'E-04Q', dims = [['面向', '指標×面向', gk + '｜'], ['病人來源', '指標×來源', 'E-01｜'], ['病房', '指標×病房', 'E-01｜'], ['科別', '指標×科別', 'E-01｜'], ['情境', '指標×情境', 'E-22｜']];
+    var grp = dims.map(function (z) { var s = d55Sub(X, z[1], z[2], Y), ks = Object.keys(s).sort(function (a, b) { return (s[b].d || s[b].n) - (s[a].d || s[a].n); }).slice(0, 15); if (!ks.length) return ''; var rate = z[0] === '面向' && gk !== 'E-01';
+      return '<h4>' + esc(z[0]) + (rate ? '' : '（人次）') + '</h4><table class="t39"><tbody>' + ks.map(function (k) { return '<tr><td>' + esc(z[0] === '面向' ? (d.packs[k] && d.packs[k].name || k) : z[0] === '病人來源' ? (D55_SRC[k] || k) : z[0] === '情境' ? (D55_SCN[k] || k) : k) + '</td><td>' + (rate ? d55Rate(s[k]) : s[k].n) + '</td></tr>'; }).join('') + '</tbody></table>'; }).join('');
+    var opt = function (id, v) { return '<select id="' + id + '">' + ms.map(function (m) { return '<option' + (m === v ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>'; };
+    view.innerHTML = '<div class="card no-print d55ctl"><label>起 ' + opt('d55fr', fr) + '</label> <label>迄 ' + opt('d55to', to) + '</label> <button type="button" class="btn small ghost" id="d55csv">匯出 CSV</button></div>' + d55Quality(X, Y) +
+      d55Card('指導人次長期趨勢', '全部月份', d55Line(X, 'E-01', ms, '指導人次全期')) +
+      d55Card('分組比較', fr + '～' + to, '<label>指標 <select id="d55g">' + GK.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === gk ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select></label>' + (grp || '<div class="note">無資料</div>')) +
+      d55Card('完整指標表', fr + '～' + to + '（分子／分母加總）', tb);
+    ['d55fr', 'd55to', 'd55g'].forEach(function (id) { $('#' + id, view).addEventListener('change', function (e) { S[id.replace('d55', 'd55')] = e.target.value; if (id === 'd55g') S.d55g = e.target.value; else S[id] = e.target.value; d55Analysis(view, d, X); }); });
+    $('#d55csv', view).addEventListener('click', function () {
+      var lines = [['代碼', '指標', '分子', '分母', '期間']].concat(codes.map(function (c) { var o = d55V(X, '指標', c, Y); return [c, NAME[c] || c, o.n, o.d || '', fr + '~' + to]; }));
+      var blob = new Blob(['﻿' + lines.map(function (r) { return r.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(','); }).join('\n')], { type: 'text/csv' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '全人用藥教育指標_' + fr + '_' + to + '.csv'; a.click();
+    });
+  }
+  function d55Disease(view, d, X, old) {
+    var pk0 = Object.keys(d.packs).filter(function (k) { return d.packs[k].type === '疾病面向' && /上線|可記錄/.test(d.packs[k].status || ''); }).sort(function (a, b) { return (d.packs[a].order || 999) - (d.packs[b].order || 999); });
+    var pk = S.d55p && pk0.indexOf(S.d55p) >= 0 ? S.d55p : pk0[0]; if (!pk) { view.innerHTML = '<div class="empty">無疾病面向</div>'; return; }
+    var p = d.packs[pk], now = today().slice(0, 7), qs = {}; X.months.forEach(function (m) { qs[d55Q(m)] = 1; }); var ql = Object.keys(qs).sort().slice(-8), q = ql.filter(function (x) { return x < d55Q(now); }).pop() || ql[ql.length - 1];
+    var Y = q ? d55QMonths(q) : [], k3 = pk === 'PAIN' ? 'K4' : 'K3';
+    var main = [['病人能力：逐項教回首次答對', '指標×面向', 'E-04｜' + pk], ['過程：K1 藥師關鍵任務', '指標×疾病', 'K1｜' + pk], ['結果：' + k3 + (pk === 'PAIN' ? ' 疼痛改善 ≥2 分' : ' 追蹤結果'), '指標×疾病', k3 + '｜' + pk]];
+    var trend = function (dim, key) { return ql.map(function (x) { var o = d55V(X, dim, key, d55QMonths(x)); return o.d ? (o.d < 5 ? o.n + '/' + o.d : d55Pct(o.n / o.d)) : '—'; }); };
+    view.innerHTML = '<div class="card no-print d55ctl"><label>疾病 <select id="d55p">' + pk0.map(function (k) { return '<option value="' + k + '"' + (k === pk ? ' selected' : '') + '>' + esc(d.packs[k].name) + '</option>'; }).join('') + '</select></label> <span class="note">' + (q || '') + '｜' + (p.per === '季' ? '低量面向：以季或累計判讀' : '月面向') + (p.pharm === false ? '｜跨職類照護，不列藥師績效' : '') + '</span></div>' +
+      '<div class="d55tiles">' + main.map(function (m) { var o = d55V(X, m[1], m[2], Y); return '<div class="d55t"><small>' + esc(m[0]) + '</small><div class="v">' + (o.d ? (o.d < 5 ? o.n + '／' + o.d : d55Pct(o.n / o.d)) : '—') + '</div><div class="note">' + (o.d ? o.n + '／' + o.d : '本季無資料') + '</div></div>'; }).join('') + '</div>' +
+      d55Card('近 8 季', '分母 <5 顯示分子／分母', '<table class="t39"><thead><tr><th>指標</th>' + ql.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        [['指導人次', null]].concat(main.map(function (m) { return [m[0], m]; })).concat([['完整照護占比', ['', '指標×面向', 'E-25｜' + pk]], ['查核缺口率（越低越好）', ['', '指標×面向', 'E-03｜' + pk]], ['問題確認解決率', ['', '指標×面向', 'E-08｜' + pk]]]).map(function (r) {
+          var vals = r[1] ? trend(r[1][1], r[1][2]) : ql.map(function (x) { return d55V(X, '指標×面向', 'E-01｜' + pk, d55QMonths(x)).n; });
+          return '<tr><td>' + esc(r[0]) + '</td>' + vals.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
+        '<div class="note">每月目標人次：' + (p.tgt || '未設定') + '。K1／K3 由照護平台面向月報計算（定義見指標定義分頁）；逐項教回與 K1 只來自完整照護。</div>') +
+      d55Card('高齡照護與疾病模組明細', '沿用既有畫面', '<button type="button" class="btn small" id="d55modOld">開啟</button><div id="d55old"></div>');
+    $('#d55p', view).addEventListener('change', function (e) { S.d55p = e.target.value; d55Disease(view, d, X, old); });
+    $('#d55modOld', view).addEventListener('click', function () { S.d39 = 'MOD'; old($('#d55old', view)); });
+  }
+  viewDashboard = function (view) {
+    var on = S.boot.v55 && S.boot.v55.on && S.boot.v39 && S.boot.v39.on;
+    if (!on) return __vd55(view);
+    document.body.classList.add('dash-wide');
+    var T = [['MON', '本月'], ['QTR', '本季'], ['ANA', '分析'], ['DIS', '疾病'], ['MY', '我的'], ['KB', '改善看板']];
+    if (S.boot.user && S.boot.user.learner === 'UGY') T = [['MY', '我的']];
+    var V = S.d55v && T.some(function (t) { return t[0] === S.d55v; }) ? S.d55v : (v46Lv() <= 2 ? 'MY' : 'MON');
+    view.innerHTML = '<div class="card no-print d55top"><h2>成效儀表板 <span class="note">全人用藥教育（與桃e 同一定義）</span></h2><div class="seg" role="tablist" aria-label="儀表板分頁" id="d55tabs">' +
+      T.map(function (x) { return '<button type="button" role="tab" data-d55="' + x[0] + '" aria-selected="' + (V === x[0]) + '" class="' + (V === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><div class="note" id="d55foot"></div></div><div id="d55body"><div class="empty">載入中…</div></div>';
+    var body = $('#d55body', view);
+    var old = function (box) { var w = document.createElement('div'); w.className = 'd55old'; box.innerHTML = ''; box.appendChild(w); __vd55(w); };
+    var paint = function (d, X) {
+      $('#d55foot', view).textContent = '最後彙總 ' + String(d.at || '—').slice(0, 16).replace('T', ' ') + '｜已排除測試病歷號｜件數＝分子、分母另列；分母 <5 不算比率，5–19 附 95% CI。';
+      if (V === 'MY') { S.d39 = 'MY'; return old(body); }
+      if (V === 'KB') { S.d39 = 'KB'; return old(body); }
+      if (V === 'MON') return d55Month(body, d, X);
+      if (V === 'QTR') return d55Quarter(body, d, X, old);
+      if (V === 'ANA') return d55Analysis(body, d, X);
+      if (V === 'DIS') return d55Disease(body, d, X, old);
+    };
+    var load = function () {
+      if (V === 'MY' || V === 'KB') return paint({}, null);
+      var fresh = S.hce && Date.now() - S.hce.at < 10 * 60 * 1000;
+      (fresh ? Promise.resolve(S.hce) : vapi('dashHce', {}).then(function (d) { if (d.ready) S.hce = { at: Date.now(), d: d, X: d55Idx(d) }; return d.ready ? S.hce : null; })).then(function (h) {
+        if (!h) { body.innerHTML = '<div class="msg warn">全人用藥教育彙總尚未建立（管理者執行 migrateV55 與 buildHceNow 後產生）。</div>'; return; }
+        paint(h.d, h.X);
+      }).catch(function (e) { body.innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+    };
+    $$('[data-d55]', view).forEach(function (b) { b.addEventListener('click', function () { V = S.d55v = b.getAttribute('data-d55'); $$('[data-d55]', view).forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); body.innerHTML = '<div class="empty">載入中…</div>'; load(); }); });
+    load();
+  };
   start();
 })();
