@@ -690,3 +690,7 @@ form.v55f:not(.v55na) [data-field="v51alg"] > label .req, form.v55f:not(.v55rena
 .d55acc .d55th1 td { border-top: 2px solid #9fb0c2; }
 .d55c .t39 { max-width: 100%; } .d55c { overflow-x: auto; }
 @media print { body.d55printacc * { visibility: hidden; } body.d55printacc #d55acc, body.d55printacc #d55acc * { visibility: visible; } body.d55printacc #d55acc { position: absolute; left: 0; top: 0; width: 100%; } }
+/* v5.5.2：待送出 */
+.obbar { background: #fff4e5; border: 1px solid #f0b35a; border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: .95rem; }
+.obbar ul { margin: 6px 0 0 18px; padding: 0; }
+.obbar.hidden { display: none; }

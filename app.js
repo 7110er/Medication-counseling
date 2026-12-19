@@ -68,13 +68,14 @@
       $('#who').innerHTML = esc(b.user.name || b.user.email) + '<br>' + esc(b.user.role) + '｜' + esc(b.user.level) + ' <button type="button" class="linkbtn who-out" id="logout" title="共用電腦用完請按登出">登出</button>';
       S.email = b.user.email; S.idleMs = ((b.v48 && b.v48.idleMin) || 60) * 60000; v48Timer();
       $('#logout').addEventListener('click', function () {
-        if (S.dirty && !window.__outOk) { ask('有未送出的紀錄，仍要登出？', '登出').then(function (y) { if (y) { window.__outOk = true; $('#logout').click(); } }); return; }
+        if ((S.dirty || (S.outbox && S.outbox.length)) && !window.__outOk) { ask((S.outbox && S.outbox.length ? '「待送出」還有 ' + S.outbox.length + ' 筆尚未存檔，登出會遺失；' : '') + '有未送出的紀錄，仍要登出？', '登出').then(function (y) { if (y) { window.__outOk = true; $('#logout').click(); } }); return; }
         try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_mon'); sessionStorage.removeItem('hcp_switch'); } catch (e) { /* ignore */ }
         try { google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
         $('#view').innerHTML = ''; S.draftNode = null; // v4.8 L-06：登出即清畫面上的病人資料
         S.dirty = false; location.hash = ''; location.reload();
       });
-      if (b.settings.locked) toast('系統維護中：目前無法新增或修改紀錄', 'err');
+      if (b.settings.locked) toast('系統暫停寫入（管理者處理中）：仍可照常填寫，送出的紀錄會進入「待送出」，恢復後自動補送', 'err');
+      obBar();
       route();
       if (!PERF.boot && window.performance) PERF.boot = performance.now();
       if (currentView() !== 'home') refreshTaskBadge(); // 首頁已一次取回待辦
@@ -107,6 +108,7 @@
       if (String(d.email).toLowerCase() === String(S.email).toLowerCase()) {
         S.relogin = false; $('#relogin').classList.add('hidden');
         toast('已重新登入，可繼續操作（未送出內容已保留）');
+        obFlush();
         return;
       }
       S.dirty = false; window.__outOk = true; S.draftNode = null; $('#view').innerHTML = '';
@@ -258,7 +260,7 @@
 
   /* ---------- 路由 ---------- */
   window.addEventListener('hashchange', route); // 未送出的新增紀錄保留在記憶體，切回分頁可續填
-  window.addEventListener('beforeunload', function (e) { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (S.dirty || (S.outbox && S.outbox.length)) { e.preventDefault(); e.returnValue = ''; } });
   function currentView() { return (location.hash || '#home').slice(1); }
   var draftNode = null;
   function go(v) { if (currentView() === v) route(); else location.hash = '#' + v; }
@@ -1873,6 +1875,8 @@
       go('home');
     }).catch(function (e) {
       unlock();
+      // v5.5.2：非內容問題（暫停寫入、忙碌、斷線、伺服器錯誤、登入逾時）→ 排入「待送出」自動補送，藥師可直接接下一位（送出識別碼防重複）
+      if (obRetryable(e)) { obAdd(r, f, e); resetDraft(); btn.textContent = '送出紀錄'; go('home'); return; }
       // v4.7 D-07：忙碌、連線中斷或伺服器錯誤可直接再送（送出識別碼防重複）；其餘為內容問題
       msg.innerHTML = e.code === 'BUSY' || e.code === 'NET' || e.code === 'SERVER' || (e.status >= 500) ?
         '<div class="msg err">系統忙碌或連線中斷，這筆尚未確認存檔；資料仍在畫面上，請再按一次送出（不會重複存檔）。</div>' :
@@ -3388,7 +3392,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.5.1'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.5.2'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4706,5 +4710,52 @@
     $$('[data-d55]', view).forEach(function (b) { b.addEventListener('click', function () { V = S.d55v = b.getAttribute('data-d55'); $$('[data-d55]', view).forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); body.innerHTML = '<div class="empty">載入中…</div>'; load(); }); });
     load();
   };
+
+  /* ---------- v5.5.2：待送出（Outbox）——同仁永不因系統端問題失去或卡住紀錄 ----------
+   * 只存在本分頁記憶體（不寫入本機儲存，避免病人資料留在共用電腦）；每 60 秒、恢復連線、重新登入後自動補送。
+   * 同一筆沿用原送出識別碼，伺服器判定已寫入者不重寫。內容問題（欄位檢核）不排入，留在表單請藥師補填。 */
+  S.outbox = [];
+  var OB_RETRY = { LOCKED: 1, BUSY: 1, NET: 1, SERVER: 1, AUTH: 1, CHAIN: 1 };
+  function obRetryable(e) { return !!(e && (OB_RETRY[e.code] || e.status >= 500 || e.status === 401 || e.status === 423)); }
+  function obWhy(e) { return e.code === 'LOCKED' ? '系統暫停寫入' : e.code === 'BUSY' ? '系統忙碌' : e.code === 'NET' ? '網路中斷' : (e.code === 'AUTH' || e.status === 401) ? '登入逾時' : '伺服器暫時錯誤'; }
+  function obAdd(r, f, e) {
+    var tail = String(r.mrn || '').slice(-4);
+    S.outbox.push({ r: r, f: f, at: Date.now(), tries: 1, why: obWhy(e), tail: tail, err: '' });
+    toast('這筆已排入「待送出」（' + obWhy(e) + '）：不需修改任何欄位，系統會自動補送；請勿關閉此分頁。可直接接下一位病人。', 'err');
+    obBar(); obArm();
+  }
+  var obTimer = null, obBusy = false;
+  function obArm() { if (!obTimer) obTimer = setInterval(obFlush, 60000); }
+  function obFlush() {
+    if (obBusy || !S.outbox.length || !S.token) return;
+    obBusy = true;
+    var item = S.outbox[0];
+    api('submit', { record: item.r }).then(function (res) {
+      S.outbox.shift(); obBusy = false;
+      toast('「待送出」已補送成功（末四碼 ' + item.tail + '，紀錄編號 ' + res.recordId + '）' + (res.dup ? '：先前已存檔，未重複寫入' : ''));
+      obBar(); if (S.outbox.length) setTimeout(obFlush, 1500); else { clearInterval(obTimer); obTimer = null; }
+    }, function (e) {
+      obBusy = false; item.tries++;
+      if (!obRetryable(e)) { item.err = e.message || '內容需修正'; item.why = '需修正'; }
+      else item.why = obWhy(e);
+      obBar();
+    });
+  }
+  function obBar() {
+    var bar = $('#obBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'obBar'; bar.className = 'obbar hidden'; bar.setAttribute('role', 'status'); var v = $('#view'); if (v && v.parentNode) v.parentNode.insertBefore(bar, v); else document.body.appendChild(bar); }
+    if (!S.outbox.length) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+    bar.classList.remove('hidden');
+    bar.innerHTML = '<b>待送出 ' + S.outbox.length + ' 筆</b>（系統端問題，非填寫錯誤；每分鐘自動補送，請勿關閉此分頁） ' +
+      '<button type="button" class="btn small" id="obNow">立即重送</button>' +
+      '<ul>' + S.outbox.map(function (x, i) { return '<li>末四碼 ' + esc(x.tail) + '｜' + new Date(x.at).toTimeString().slice(0, 5) + '｜' + esc(x.why) + (x.err ? '：' + esc(x.err) + ' <button type="button" class="btn small ghost" data-obfix="' + i + '">放回表單修正</button>' : '') + '</li>'; }).join('') + '</ul>';
+    $('#obNow', bar).addEventListener('click', function () { S.outbox.forEach(function (x) { if (x.err) { x.err = ''; } }); obFlush(); });
+    $$('[data-obfix]', bar).forEach(function (b) { b.addEventListener('click', function () {
+      var i = +b.getAttribute('data-obfix'), x = S.outbox[i]; if (!x) return;
+      if (draftNode && S.dirty) { toast('目前表單有未送出內容，請先送出或清除後再放回', 'err'); return; }
+      S.outbox.splice(i, 1); obBar(); draftNode = x.f; S.dirty = true; go('record');
+    }); });
+  }
+  window.addEventListener('online', function () { setTimeout(obFlush, 2000); });
   start();
 })();
