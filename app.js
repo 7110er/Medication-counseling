@@ -1876,7 +1876,9 @@
       // v4.7 D-07：忙碌、連線中斷或伺服器錯誤可直接再送（送出識別碼防重複）；其餘為內容問題
       msg.innerHTML = e.code === 'BUSY' || e.code === 'NET' || e.code === 'SERVER' || (e.status >= 500) ?
         '<div class="msg err">系統忙碌或連線中斷，這筆尚未確認存檔；資料仍在畫面上，請再按一次送出（不會重複存檔）。</div>' :
-        '<div class="msg err">未存檔：' + esc(e.message) + '（內容已保留，可修正後重送）</div>';
+        e.code === 'LOCKED' ? '<div class="msg err"><b>未存檔：系統暫停寫入（管理者處理中）</b>。這與您填寫的內容無關，<b>不需要修改任何欄位</b>。畫面內容已保留，請勿關閉此頁；稍後或接獲通知後再按一次「送出」即可（不會重複存檔）。</div>' :
+        e.code === 'VALIDATION' || e.code === 'INPUT' ? '<div class="msg err"><b>未存檔：尚需補填</b>　' + esc(e.message) + '<br>補完後再按送出；已填內容都保留。</div>' :
+        '<div class="msg err">未存檔：' + esc(e.message) + '（已填內容保留，可再按送出）</div>';
       btn.textContent = '送出紀錄';
     });
   }
@@ -3386,7 +3388,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.5.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.5.1'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
