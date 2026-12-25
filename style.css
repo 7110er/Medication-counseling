@@ -62,7 +62,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .scale .opts label { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 12px; cursor: pointer; min-width: 44px; text-align: center; }
 .scale .opts label.on { background: var(--brand); color: var(--card); border-color: var(--brand); }
 .scale .opts input { position: absolute; opacity: 0; width: 0; height: 0; }
-canvas.sig { width: 100%; height: 160px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: var(--card); touch-action: none; }
 table.t { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 table.t th, table.t td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
 table.t th { color: var(--muted); font-weight: 500; background: var(--surface-2); }

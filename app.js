@@ -721,7 +721,7 @@
         '<div class="note">病人或家屬自述，選填；追蹤時再問一次可看出變化</div></div>' +
       '<label class="f">全人照護建議</label><textarea name="advice" maxlength="2000" rows="3"></textarea></details>' +
 
-      '<details class="card opt" id="optFeedback"><summary><h2>病人回饋與簽名</h2><span class="opt-tag">選填</span><span class="opt-done hidden" id="fbDone"></span>' +
+      '<details class="card opt" id="optFeedback"><summary><h2>病人回饋</h2><span class="opt-tag">選填</span><span class="opt-done hidden" id="fbDone"></span>' +
         '<div class="opt-hint">' + codes('滿意度題目').length + ' 題，點數字即可；可把畫面交給病人或家屬自己點</div></summary>' +
       '<div class="fb-intro">依今天的感受點選分數，沒有標準答案。<br>1 分＝完全沒有，10 分＝完全做到。</div>' +
       codes('滿意度題目').map(function (c, i) {
@@ -732,9 +732,7 @@
             return '<label class="sc' + n + '"><input type="radio" name="' + k + '" value="' + n + '" aria-label="' + n + ' 分">' + n + '</label>';
           }).join('') + '</div><div class="ends"><span>1 完全沒有</span><span>10 完全做到</span></div></fieldset>';
       }).join('') +
-      '<div class="note">再點一次已選的分數可取消。</div>' +
-      '<label class="f">病人簽名</label><canvas class="sig" id="sig"></canvas>' +
-      '<div class="actions-bar"><button type="button" class="btn ghost small" id="sigClear">清除簽名</button></div></details>' +
+      '<div class="note">再點一次已選的分數可取消。</div></details>' +
 
       '<div class="sticky-submit"><div id="formMsg" aria-live="polite"></div><div class="actions-bar">' +
       '<button type="button" class="btn ghost" id="resetBtn">清空重填</button>' +
@@ -744,8 +742,6 @@
     f._drugs = [];
     f._dev = {};
     bindChips(f);
-    var sig = setupSignature($('#sig', f));
-    $('#optFeedback', f).addEventListener('toggle', function () { if (this.open) sig.fit(); });
     f.addEventListener('input', function () { S.dirty = true; if (!f._t0) f._t0 = Date.now(); });
     f.addEventListener('change', function () { if (!f._t0) f._t0 = Date.now(); });
     f.addEventListener('change', function () { S.dirty = true; });
@@ -823,11 +819,10 @@
         $$('input[name="actions"]', f).forEach(function (x) { if (x.value !== 'NOACT' && x.checked) { x.checked = false; syncChip(x); } });
       } else if (n === 'actions' && e.target.checked) setChecked(f, 'actions', 'NOACT', false);
     });
-    $('#sigClear', f).addEventListener('click', sig.clear);
     $('#resetBtn', f).addEventListener('click', function () {
       ask('確定清空所有欄位？', '清空').then(function (yes) { if (yes) { resetDraft(); route(); } });
     });
-    f.addEventListener('submit', function (e) { e.preventDefault(); submitRecord(f, sig); });
+    f.addEventListener('submit', function (e) { e.preventDefault(); submitRecord(f); });
     f.addEventListener('change', function () { updateProgress(f); });
     f.addEventListener('input', function () { updateProgress(f); });
     // v2.5 U9：進度條可點選跳段；不當用藥行為先列 6 項；題目列與檢核表儲存格整列可點
@@ -1725,39 +1720,8 @@
     }).catch(function (e) { m.body.innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
   }
 
-  function setupSignature(cv) {
-    var ctx = cv.getContext('2d'), drawing = false, used = false;
-    var fit = function () {
-      var r = cv.getBoundingClientRect();
-      if (!r.width) return;
-      var dpr = window.devicePixelRatio || 1;
-      cv.width = Math.max(r.width, 300) * dpr;
-      cv.height = 160 * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#1f2a37';
-      used = false;
-    };
-    setTimeout(fit, 0);
-    var pos = function (e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    cv.addEventListener('pointerdown', function (e) { drawing = true; used = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p[0], p[1]); cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', function (e) { if (!drawing) return; var p = pos(e); ctx.lineTo(p[0], p[1]); ctx.stroke(); });
-    cv.addEventListener('pointerup', function () { drawing = false; });
-    return {
-      fit: fit,
-      clear: function () { ctx.clearRect(0, 0, cv.width, cv.height); used = false; },
-      data: function () {
-        if (!used) return '';
-        var out = document.createElement('canvas');
-        out.width = 600; out.height = Math.round(600 * cv.height / cv.width);
-        var o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
-        o.drawImage(cv, 0, 0, out.width, out.height);
-        return out.toDataURL('image/jpeg', 0.8);
-      }
-    };
-  }
-
-  function collect(f, sig) { return Object.assign(v38Collect(f, collect0(f, sig)), v41Collect(f)); }
-  function collect0(f, sig) {
+  function collect(f) { return Object.assign(v38Collect(f, collect0(f)), v41Collect(f)); }
+  function collect0(f) {
     var resp = f.response.value.trim();
     var auto = f.response.dataset.auto;
     return {
@@ -1775,7 +1739,7 @@
       coverage: vals(f, 'coverage'), supervisor: f.supervisor ? f.supervisor.value : '',
       actions: vals(f, 'actions'), caregiver: f.caregiver.checked,
       needFu: f.needFu.checked, fuDays: f.fuDays.value, fuRole: f.fuRole.value, needRef: f.needRef.checked,
-      refRoles: vals(f, 'refRoles'), s1: radio(f, 's1'), s2: radio(f, 's2'), s3: radio(f, 's3'), satScale: 'V3_1-10', signature: sig.data(),
+      refRoles: vals(f, 'refRoles'), s1: radio(f, 's1'), s2: radio(f, 's2'), s3: radio(f, 's3'), satScale: 'V3_1-10',
       drugs: f._drugs.slice(),
       devices: activeDevices(f).map(function (c) {
         var st = f._dev[c];
@@ -1838,8 +1802,8 @@
     if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); var inp = $('input,select,textarea', first); if (inp) inp.focus({ preventScroll: true }); }
   }
 
-  function submitRecord(f, sig) {
-    var r = collect(f, sig);
+  function submitRecord(f) {
+    var r = collect(f);
     var miss = localCheck(r);
     var msg = $('#formMsg', f);
     showFieldErrors(f, miss);
@@ -3245,8 +3209,8 @@
     __sfe46(f, miss);
   };
   var __collect46 = collect;
-  collect = function (f, sig) {
-    var r = __collect46(f, sig);
+  collect = function (f) {
+    var r = __collect46(f);
     if (!f || !f._v46) return r;
     r.v46 = true; r.recMode = f.classList.contains('v46q') ? 'QUICK' : 'FULL';
     r.recTime = radio(f, 'v46at') || 'NOW'; r.eduDate = r.recTime === 'LATE' && f.v46date ? f.v46date.value : '';
@@ -3392,7 +3356,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.5.2'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.5.4'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -3472,8 +3436,8 @@
     __paint46b(f);
   };
   var __col46b = collect;
-  collect = function (f, sig) {
-    var r = __col46b(f, sig);
+  collect = function (f) {
+    var r = __col46b(f);
     if (f && f._v46) r.taskAuto = Object.keys(f._taskAuto || {}).filter(function (c) { return r.tasks && r.tasks[c] === 'Y'; });
     if (f) { f._sid = f._sid || v47Sid(); r.sid = f._sid; } // v4.7 D-07：每張表單一個送出識別碼（清空重填或送出成功後換新表單）
     return r;
@@ -3687,8 +3651,8 @@
   var __upd481 = updateProgress;
   updateProgress = function (f) { __upd481(f); if (f && f._v481) v481Paint(f); };
   var __col481 = collect;
-  collect = function (f, sig) {
-    var r = __col481(f, sig);
+  collect = function (f) {
+    var r = __col481(f);
     if (f && f._v481) {
       r.v481 = true;
       var plan = {}; v481Issues(f).forEach(function (c) { var a = c === 'P24' ? 'REF' : radio(f, 'scrpa_' + c); if (a) plan[c] = { a: a, why: radio(f, 'scrpw_' + c) }; });
@@ -3900,7 +3864,7 @@
     }).catch(function (e) { var box = $('#v50dash'); if (box) box.innerHTML = '<h2>連貫性照護</h2><div class="msg err">' + esc(e.message) + '</div>'; });
   };
   var __col50 = collect;
-  collect = function (f, sig) { return v50Collect(f, __col50(f, sig)); };
+  collect = function (f) { return v50Collect(f, __col50(f)); };
   var __lc50 = localCheck;
   localCheck = function (r) { return v50Check(r, __lc50(r)); };
   var __upd50 = updateProgress;
@@ -4168,7 +4132,7 @@
   };
   V50_NEXT.DRUG = '再請病人說出用藥要點'; V50_NEXT.CHK = '確認處方是否已調整'; V50_NEXT.SAFE = '確認是否已處理'; V50_NEXT.CON = '確認顧慮是否解除'; V50_NEXT.VAC = '確認是否已接種';
   var __col51 = collect;
-  collect = function (f, sig) { var r = v51Collect(f, __col51(f, sig)); return v51() && f && f._v50 ? v50Collect(f, r) : r; };
+  collect = function (f) { var r = v51Collect(f, __col51(f)); return v51() && f && f._v50 ? v50Collect(f, r) : r; };
   var __lc51 = localCheck;
   localCheck = function (r) { return v51Check(r, __lc51(r)); };
   var __rd51 = renderDrugs;
@@ -4278,7 +4242,7 @@
     });
   }
   var __col52 = collect;
-  collect = function (f, sig) { var r = __col52(f, sig); if (v52() && f && f._v52) { r.v52 = { sex: radio(f, 'v52sex'), same: f._v52.same || '', tbOne: !!f._v52.tbOne }; if (r.v52.sex === 'M' && r.v51 && !r.v51.preg) r.v51.preg = 'NA'; } return r; };
+  collect = function (f) { var r = __col52(f); if (v52() && f && f._v52) { r.v52 = { sex: radio(f, 'v52sex'), same: f._v52.same || '', tbOne: !!f._v52.tbOne }; if (r.v52.sex === 'M' && r.v51 && !r.v51.preg) r.v51.preg = 'NA'; } return r; };
   var __lc52 = localCheck;
   localCheck = function (r) {
     var e = __lc52(r); if (!v52() || !r.v52) return e;
@@ -4385,8 +4349,8 @@
     cl.classList.toggle('hidden', !cn.length); cl.textContent = cn.length ? '全人線索：' + cn.join('、') + '。需要時可改用「完整照護」做全人快篩（不影響本次送出）。' : '';
   }
   var __col54 = collect;
-  collect = function (f, sig) {
-    var r = __col54(f, sig);
+  collect = function (f) {
+    var r = __col54(f);
     if (!(v54() && f && f._v54 && v54Q(f))) return r;
     r.v54 = { scene: f._v54.scene, chk: vals(f, 'v54chk') };
     var tb = f._v54.tb || radio(f, 'v54tb');
@@ -4477,8 +4441,8 @@
     box.textContent = why.length ? '建議改用「完整照護」（' + why.join('、') + '）：可逐項教回並留下疾病別評估；不改也可送出。' : '';
   }
   var __col55 = collect;
-  collect = function (f, sig) {
-    var r = __col55(f, sig);
+  collect = function (f) {
+    var r = __col55(f);
     if (!(v55() && f && v55F(f))) return r;
     r.v55 = { fuAuto: !f._fuTouched };
     if (!f._fuTouched) { r.needFu = false; r.fuMode = ''; r.fuModeUi = ''; r.noFuReason = ''; }

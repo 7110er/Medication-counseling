@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#00573b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>用藥日曆紙</title>
+<link rel="stylesheet" href="day.css?v=5.6.0">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<a class="skip" href="#main" id="sk">跳到內容</a>
+<header><div class="bar"><div><b>用藥日曆紙</b>
+<nav aria-label="主要頁面"><a href="#today">今天</a><a href="#page">開一頁</a><a href="#next">接手</a><a href="#give">給病人</a><a href="#month">這個月</a><a href="#lib">內容</a></nav><span class="usr"><span id="who"></span><button type="button" class="lk" id="out">登出</button></span></div></div>
+<p id="ob" role="alert" hidden></p><div class="proto" id="proto" hidden><p id="ver"></p></div></header>
+<main id="main" tabindex="-1">
+<section id="s-today"></section><section id="s-page"></section><section id="s-next"></section><section id="s-give"></section><section id="s-month"></section><section id="s-lib"></section>
+</main>
+<noscript><p style="padding:20px">需要開啟 JavaScript 才能操作。</p></noscript>
+<div id="live" class="sr" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<dialog id="show" aria-label="給病人看的大字"></dialog>
+<dialog id="ask" aria-labelledby="askt"></dialog>
+<button id="cover" type="button" hidden>已遮住<small>點一下繼續</small></button>
+<div id="login" role="dialog" aria-labelledby="lgh"><div><h2 id="lgh">用藥日曆紙</h2><p>請用授權名單內的 Google 帳號登入。共用電腦用完請按登出。</p><div id="gsiBtn"></div><p id="loginMsg" role="status"></p><p><a href="index.html">回原本的平台</a></p></div></div>
+<script src="day.js?v=5.6.0"></script>
+</body>
+</html>
