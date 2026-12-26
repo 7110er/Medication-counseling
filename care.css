@@ -1,0 +1,175 @@
+/* 疾病全人照護平台 v5.7.0 新版記錄頁：全部限定在 .care 內，不影響其他畫面 */
+.care {color-scheme:light;--ink:#12283A;--mut:#526575;--line:#C9D4DE;--w:#fff;--red:#C2181C;--org:#A24A00;--yel:#7A5B00;--grn:#1C6B4A;--navy:#16405F;--sh:#C3CDD6;--night:#16223F;--night2:#33476F;--sun:#FFCF4A;--ac:#1F5F8B;--ac2:#B7D4E8;--ac3:#E6F1F8}
+.care [data-g="心血管"] {--ac:#8A2B62;--ac2:#EDB4CF;--ac3:#FBE6EF}
+.care [data-g="腦與神經"] {--ac:#3D4BA8;--ac2:#BFC8F2;--ac3:#E8EBFC}
+.care [data-g="呼吸"] {--ac:#0B6480;--ac2:#A9DBEE;--ac3:#E0F3FA}
+.care [data-g="腎與代謝"] {--ac:#7F5200;--ac2:#F3D488;--ac3:#FFF3D1}
+.care [data-g="癌症"] {--ac:#0F6455;--ac2:#A5DDD0;--ac3:#E0F5EF}
+.care [data-g="手術與疼痛"] {--ac:#96400F;--ac2:#F5C3A4;--ac3:#FDEBDF}
+.care [data-g="兒科"] {--ac:#515F00;--ac2:#DDE59A;--ac3:#F5F8DA}
+.care button, .care input {font:inherit;color:inherit}
+.care button {cursor:pointer}
+.care h1, .care h2, .care h3, .care p, .care ul, .care ol {margin:0;padding:0}
+.care ul, .care ol {list-style:none}
+.care :focus-visible {outline:3px solid #0A6CD6;outline-offset:2px}
+.care .c-wrap {max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.care .lk {border:0;background:none;min-height:44px;padding:0 10px;font-weight:700;color:var(--navy);white-space:nowrap}
+.care .lk:hover {text-decoration:underline}
+.care .seg {display:flex;border:2px solid var(--navy);border-radius:4px;overflow:hidden}
+.care .seg button {border:0;background:#fff;min-height:40px;padding:0 14px;font-weight:700}
+.care .seg .on {background:var(--navy);color:#fff}
+.care .find {display:flex;gap:8px;flex-wrap:wrap;padding-block:10px 16px;align-items:center}
+.care .find input {flex:1 1 220px;min-height:48px;border:2px solid var(--navy);border-radius:4px;padding:0 14px;font-size:17px}
+.care .chip {min-height:44px;border:1.5px solid var(--line);background:#fff;border-radius:4px;padding:0 12px;font-weight:600}
+.care .chip.on {background:var(--navy);color:#fff;border-color:var(--navy)}
+.care .shelf {display:grid;grid-template-columns:repeat(auto-fill,minmax(186px,1fr));gap:14px;padding-bottom:40px}
+.care .tile {border:0;background:var(--ac3);padding:0;text-align:left;display:flex;flex-direction:column;overflow:hidden;border-bottom:6px solid var(--ac)}
+.care .tile .pic {aspect-ratio:36/27;overflow:hidden;display:block}
+.care .tile svg {width:100%;height:100%;display:block;pointer-events:none}
+.care .tile .tt {padding:10px 12px 12px;background:#fff;border:1.5px solid var(--line);border-top:0;flex:1;display:block}
+.care .tile b {display:block;font-size:19px;line-height:1.3}
+.care .tile i {font-style:normal;color:var(--mut);font-size:15px}
+.care .tile:hover b {text-decoration:underline}
+.care .c-top {display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-block:14px 8px}
+.care .c-top h1 {font-size:clamp(26px,3.4vw,36px);line-height:1.2;color:var(--navy);margin-right:auto}
+.care .line {display:grid;grid-template-columns:1fr 1fr 1fr;padding-block:14px 10px}
+.care .line li {border-top:4px solid var(--ac);padding-right:10px}
+.care .line li::before {content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--ac);border:4px solid var(--ac);margin:-14px 0 6px}
+.care .line li.now::before {background:#fff;border-width:7px}
+.care .line li.nx::before {background:#fff;border-width:3px}
+.care .line b {display:block;font-size:clamp(18px,2.2vw,24px);line-height:1.25}
+.care .line span {font-size:14px;color:var(--mut);display:block}
+.care .cols {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-areas:"s p" "s q";grid-template-rows:auto 1fr;gap:0 28px;align-items:start;padding-bottom:120px}
+.care .pre {grid-area:p}
+.care .stage {grid-area:s}
+.care .post {grid-area:q}
+.care .stage {background:var(--ac3);position:sticky;top:66px}
+.care .stage .q {padding:16px 18px;background:var(--ac);color:#fff}
+.care .stage .q small {font-size:14px;display:block;opacity:.95}
+.care .stage .q p {font-size:clamp(21px,2.3vw,27px);line-height:1.35;font-weight:800;text-wrap:balance}
+.care .stage svg {display:block;width:100%;height:auto;max-height:52vh;touch-action:manipulation}
+.care .t {cursor:pointer}
+.care .t:hover>*:first-child {filter:brightness(.95)}
+.care .t:focus-visible {outline:3px solid #0A6CD6}
+.care .ctl {padding:12px 14px 14px;background:#fff;border:2px solid var(--ac);border-top:0;min-height:84px}
+.care .bs {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.care .bs+.bs {margin-top:8px}
+.care .lb {font-weight:700;min-width:3.4em}
+.care .b {min-height:50px;border:2px solid var(--ac);background:#fff;border-radius:4px;padding:6px 16px;font-weight:700;font-size:18px;flex:1 1 auto}
+.care .b:hover {background:var(--ac3)}
+.care .b.on, .care .b.m {background:var(--ac);color:#fff}
+.care .b.r {border-color:var(--red);color:var(--red)}
+.care .b.r.on {background:var(--red);color:#fff}
+.care .fb {font-size:18px;font-weight:700;margin:10px 0 2px;padding-left:14px;border-left:6px solid}
+.care .fb.ok {color:var(--grn)}
+.care .fb.no {color:var(--org)}
+.care .ctl .fb:first-child {margin:0 0 10px}
+.care .hint {color:var(--mut);font-weight:600;margin-bottom:6px}
+.care .film {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.care .film .b, .care .cal .b {font-size:16px;padding:6px 8px}
+.care .cal {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.care .rg {display:block;margin-bottom:8px}
+.care .rg span {display:flex;justify-content:space-between;font-weight:700}
+.care .rg b {font-size:24px;line-height:1.2}
+.care input[type=range] {width:100%;height:44px;accent-color:var(--ac);margin:0;display:block}
+.care .stbar {display:flex;gap:6px;padding:8px 14px;background:#fff;border:2px solid var(--ac);border-top:0}
+.care .stbar .lk {color:var(--ac)}
+.care .sec {border-top:2px solid var(--navy);padding-block:12px 20px}
+.care .sec>h2 {font-size:15px;color:var(--navy);display:flex;gap:10px;align-items:baseline}
+.care .sec>h2 em {font-style:normal;color:var(--mut);font-weight:500}
+.care .big {font-size:clamp(20px,2.1vw,24px);line-height:1.4;font-weight:800;margin-block:4px 10px;text-wrap:balance}
+.care .op {display:grid;gap:6px}
+.care .op button {display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:4px;min-height:52px;padding:6px 10px;font-weight:600}
+.care .op button:hover {border-color:var(--navy)}
+.care .op .on {outline:3px solid var(--navy);outline-offset:-2px}
+.care .lv {font-size:14px;font-weight:800;color:#fff;padding:3px 6px;text-align:center;line-height:1.4;background:var(--grn);border-radius:12px}
+.care .lv[data-l="119"] {background:var(--red);border-radius:0;font-size:17px}
+.care .lv[data-l="急診"] {background:var(--org);border-radius:0;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
+.care .lv[data-l="當天聯絡"], .care .lv[data-l="當場處理"] {background:var(--yel);border-radius:4px}
+.care .lv[data-l="轉介"] {background:#40566A;border-radius:4px}
+.care .do {margin-top:10px;padding:10px 14px;background:#F2F5F8;font-weight:600}
+.care .say {background:var(--ac);color:#fff;padding:18px 20px;font-size:clamp(24px,2.7vw,32px);line-height:1.35;font-weight:800;text-wrap:balance}
+.care .say small {display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.care .say+.say {margin-top:6px;font-size:19px;background:var(--navy);padding:12px 20px}
+.care .slip {border:2px solid var(--ink);padding:14px 18px;position:relative;background:#fff}
+.care .slip dl {margin:0;display:grid;grid-template-columns:5.2em 1fr;gap:6px 10px}
+.care .slip dt {color:var(--mut);font-size:15px}
+.care .slip dd {margin:0;font-weight:700}
+.care .fold {display:grid;gap:0}
+.care .fold li {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border-bottom:1px solid var(--line);padding-block:8px}
+.care .fold .two {display:flex;gap:6px}
+.care .fold .two button {min-height:44px;border:1.5px solid var(--line);background:#fff;border-radius:4px;padding:0 12px;font-weight:600;font-size:16px}
+.care .fold .two .on {background:var(--navy);color:#fff;border-color:var(--navy)}
+.care .pl {list-style:disc;padding-left:1.3em}
+.care details {border-top:1px solid var(--line);padding-block:4px}
+.care summary {min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--navy)}
+.care summary::before {content:"＋";width:1.4em}
+.care details[open] summary::before {content:"－"}
+.care .ref {font-size:15px;border-bottom:1px solid var(--line);padding-block:7px;overflow-wrap:anywhere}
+.care .ref a {color:#0A58A8}
+.care .bar {position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid var(--navy);z-index:6;padding-bottom:env(safe-area-inset-bottom,0)}
+.care .bar .c-wrap {display:flex;gap:14px;align-items:center;min-height:68px}
+.care .bar p {flex:1;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.care .go {min-height:52px;border:0;border-radius:4px;background:var(--navy);color:#fff;font-weight:800;font-size:19px;padding:0 26px;white-space:nowrap}
+.care .go:disabled {background:#5E6C79;cursor:not-allowed}
+.care .go.alt {background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.care .sos {position:fixed;inset:0;z-index:20;background:var(--red);color:#fff;display:grid;place-items:center;padding:24px;overflow:auto}
+.care .sos.o {background:var(--org)}
+.care .sos div {max-width:640px}
+.care .sos b {font-size:clamp(64px,15vw,150px);line-height:1;display:block}
+.care .sos p {font-size:clamp(20px,3vw,28px);font-weight:700;margin-block:14px}
+.care .sos .bs {margin-top:20px}
+.care .sos .go {background:#fff;color:var(--ink);flex:1 1 200px}
+.care .dh {font-size:clamp(30px,4.4vw,46px);line-height:1.15;color:var(--navy);padding-block:26px 18px}
+.care .done {padding-bottom:120px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.care .cnt {display:grid;grid-template-columns:repeat(3,1fr);background:var(--ac3)}
+.care .cnt div {padding:16px 14px}
+.care .cnt b {font-size:clamp(30px,4vw,44px);line-height:1.1;display:block;color:var(--ac)}
+.care .tb {width:100%;border-collapse:collapse}
+.care .tb td, .care .tb th {border-bottom:1px solid var(--line);padding:9px 8px 9px 0;text-align:left;vertical-align:top}
+.care .tb th {color:var(--mut);font-size:15px;font-weight:600}
+.care .st {font-weight:800}
+.care .st.y {color:var(--yel)}
+.care .st.g {color:var(--grn)}
+.care .score {padding-block:24px 60px}
+.care .score h1 {font-size:clamp(28px,4vw,42px);line-height:1.2;color:var(--navy);max-width:20em}
+.care .score .lead {max-width:44em;margin-block:10px 18px}
+.care .five {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px;background:var(--navy);border:2px solid var(--navy);margin-bottom:26px}
+.care .five div {background:#fff;padding:14px}
+.care .five div:first-child {background:var(--navy);color:#fff}
+.care .five b {display:block;font-size:20px}
+.care .scroll {overflow-x:auto}
+.care .scroll .tb {min-width:820px;font-size:15px}
+@keyframes in{from{opacity:.25;transform:translateY(6px)}to{opacity:1;transform:none}}
+.care .pop {animation:in .2s ease-out}
+@media(max-width:900px) { .care .cols, .care .done {grid-template-columns:minmax(0,1fr)} .care .stage {position:static} .care .stage svg {max-height:none} .care .cols {grid-template-areas:"p" "s" "q";grid-template-rows:none;gap:16px;padding-bottom:110px} .care .stage {scroll-margin-top:60px} }
+@media(max-width:560px) { .care .lk {padding:0 6px} .care .op button {grid-template-columns:78px 1fr;gap:10px} .care .fold li {grid-template-columns:minmax(0,1fr)} .care .cnt div {padding:12px 10px} .care .go {padding:0 18px} .care .shelf {gap:10px;grid-template-columns:1fr 1fr} .care .tile b {font-size:17px} }
+.care .lock svg {opacity:.38}
+.care .op .none {display:block;text-align:center;background:var(--navy);color:#fff;font-weight:800;font-size:19px;border-color:var(--navy)}
+.care .op .none.on::after {content:"　已點"}
+.care .act {display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:center;font-weight:700;background:#F2F5F8;padding:10px}
+.care *, .care *::before, .care *::after { box-sizing: border-box; min-width: 0; }
+.care { font: 17px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; color: var(--ink); background: #fff; margin: 0 -16px -16px; padding-bottom: 90px; overflow-wrap: anywhere; }
+body:has(.care) main { max-width: 1240px; } body:has(.care) { background: #fff; }
+.care h1, .care h2, .care h3, .care p, .care ul, .care ol { margin: 0; padding: 0; } .care ul, .care ol { list-style: none; } .care .pl { list-style: disc; padding-left: 1.3em; }
+.care .hint { margin-bottom: 6px; } .care .fb { margin: 10px 0 2px; padding-left: 14px; } .care .do { margin-top: 10px; padding: 10px 14px; } .care .big { margin-block: 4px 10px; } .care .say { padding: 18px 20px; } .care .say + .say { padding: 12px 20px; } .care .q p { margin: 0; }
+.care button, .care input, .care select { font: inherit; color: inherit; } .care button { cursor: pointer; } .care .b.on, .care .b.m, .care .go, .care .op .none, .care .fold .two .on, .care .seg .on { color: #fff; } .care .go.alt { color: var(--navy); } .care .sos .go { color: var(--ink); } .care .b.r { color: var(--red); } .care .b.r.on { color: #fff; }
+.care .c-wrap { max-width: 1240px; margin: 0 auto; padding-inline: 16px; }
+.care .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 600; text-align: left; line-height: 1.35; } .care .chip.on { background: var(--navy); color: #fff; border-color: var(--navy); } .care .chip.k { border-color: var(--navy); color: var(--navy); } .care .chip.alt { margin-top: 8px; }
+.care .seg { width: auto; } .care .seg button { border-radius: 0; margin: 0; }
+.care .lk:disabled { opacity: .4; cursor: default; } .care .add { display: flex; align-items: center; gap: 6px; } .care select { min-height: 44px; border: 1.5px solid var(--line); border-radius: 4px; background: #fff; }
+.care .c-id { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 10px 14px; margin: 6px 0 10px; } .care .c-id label, .care .cf > span { font-weight: 700; font-size: 15px; } .care .c-id input, .care .cf input, .care .c-drug input, .care .fold input { display: block; width: 100%; min-height: 48px; border: 2px solid var(--navy); border-radius: 4px; padding: 0 12px; font-size: 18px; background: #fff; }
+.care #c-mrn { font-size: 24px; font-weight: 800; min-height: 56px; letter-spacing: .04em; } .care #c-open { margin-top: 8px; min-height: 28px; } .care .c-same { padding: 8px 12px; background: #F2F5F8; } .care .c-same small { color: var(--mut); }
+.care .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; padding-bottom: 6px; } .care .tile { border: 1.5px solid var(--line); border-radius: 4px; padding: 0; background: #fff; text-align: left; display: grid; overflow: hidden; } .care .tile .pic { display: block; background: var(--ac3); height: 118px; overflow: hidden; } .care .tile .pic svg { width: 100%; height: 100%; display: block; pointer-events: none; } .care .tile .tt { padding: 8px 10px 10px; } .care .tile b { font-size: 18px; } .care .tile i { font-size: 14px; } .care .tile.on { outline: 4px solid var(--navy); outline-offset: -2px; }
+.care .cf { display: block; margin: 8px 0; } .care .cf .bs { margin-top: 4px; } .care .crow { border-left: 4px solid var(--ac); padding: 2px 0 2px 12px; margin: 8px 0; } .care .cfg summary { min-height: 40px; }
+.care .stage { scroll-margin-top: 110px; } .care .stage.fs { position: fixed; inset: 0; z-index: 70; overflow: auto; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0); } .care .stage.fs svg { max-height: 56vh; margin: 0 auto; } .care .stage.fs #c-tool, .care .stage.fs .q, .care .stage.fs .stbar, .care .stage.fs > .ctl { width: 100%; max-width: 760px; margin-inline: auto; } .care .stage.fs .stbar { justify-content: space-between; flex-wrap: wrap; } .care .stage.fs .b { font-size: 20px; min-height: 58px; }
+.care .stbar { flex-wrap: wrap; } .care .stbar .go { min-height: 48px; margin-left: auto; }
+body.c-lock { overflow: hidden; } .care .bar { z-index: 30; } .care .no { color: var(--red); } .care .w5 { font-weight: 500; }
+.care .sos { z-index: 90; } .care .sos .go { white-space: normal; }
+.care .ask { position: fixed; inset: 0; z-index: 85; background: rgba(18,40,58,.55); display: grid; place-items: center; padding: 16px; } .care .ask > div { background: #fff; padding: 20px; max-width: 560px; width: 100%; border-top: 6px solid var(--navy); } .care .ask h2 { font-size: 26px; color: var(--navy); } .care .ask .bs { margin-block: 14px; } .care .ask .b { --ac: var(--navy); }
+.care .tb caption { text-align: left; font-weight: 800; padding-block: 10px 4px; } .care .tb tbody th { width: 7.5em; } .care .score .tb th { width: auto; } .care .cnt { margin-block: 12px; } .care .st { margin-block: 4px; font-size: 19px; } .care .st.no { color: var(--red); }
+.care .five strong { display: block; font-size: 24px; line-height: 1.3; } .care .five small { font-size: 14px; } .care .five { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 12px; } .care .score { padding-block: 0 40px; } .care .c-top h1 span { margin-right: 10px; } .care .c-top h1 .lk { font-size: .62em; }
+.care .fold small { color: var(--mut); } .care .fold li input { grid-column: 1 / -1; }
+@media (max-width: 900px) { .care .stage { scroll-margin-top: 60px; } }
+@media (max-width: 560px) { .care .c-id { grid-template-columns: minmax(0,1fr); } .care .shelf { grid-template-columns: 1fr 1fr; gap: 10px; } .care .tile .pic { height: 92px; } .care .chip { padding: 6px 10px; } .care .line b { font-size: 17px; } .care .bar p { font-size: 14px; } .care .done { padding-bottom: 40px; } }
+.c-print { font: 15pt/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; color: #000; max-width: 180mm; } .c-print h1 { font-size: 24pt; margin: 0; } .c-print .d { margin: 0 0 6mm; font-size: 11pt; } .c-print section { border-top: 2pt solid #000; padding: 3mm 0 4mm; break-inside: avoid; } .c-print h2 { font-size: 13pt; margin: 0; } .c-print .s { font-size: 23pt; font-weight: 800; line-height: 1.35; margin: 1mm 0 3mm; } .c-print p { margin: 1.5mm 0; } .c-print .i { border: 1.2pt solid #000; padding: 2mm 3mm; font-weight: 700; } .c-print .f { border-top: 2pt solid #000; padding-top: 3mm; }

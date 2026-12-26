@@ -68,10 +68,10 @@
       $('#who').innerHTML = esc(b.user.name || b.user.email) + '<br>' + esc(b.user.role) + '｜' + esc(b.user.level) + ' <button type="button" class="linkbtn who-out" id="logout" title="共用電腦用完請按登出">登出</button>';
       S.email = b.user.email; S.idleMs = ((b.v48 && b.v48.idleMin) || 60) * 60000; v48Timer();
       $('#logout').addEventListener('click', function () {
-        if ((S.dirty || (S.outbox && S.outbox.length)) && !window.__outOk) { ask((S.outbox && S.outbox.length ? '「待送出」還有 ' + S.outbox.length + ' 筆尚未存檔，登出會遺失；' : '') + '有未送出的紀錄，仍要登出？', '登出').then(function (y) { if (y) { window.__outOk = true; $('#logout').click(); } }); return; }
+        if ((S.dirty || (S.outbox && S.outbox.length) || (careOn() && window.HCP_CARE.busy())) && !window.__outOk) { ask((S.outbox && S.outbox.length ? '「待送出」還有 ' + S.outbox.length + ' 筆尚未存檔，登出會遺失；' : '') + '有未送出的紀錄，仍要登出？', '登出').then(function (y) { if (y) { window.__outOk = true; $('#logout').click(); } }); return; }
         try { localStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_tok'); sessionStorage.removeItem('hcp_mon'); sessionStorage.removeItem('hcp_switch'); } catch (e) { /* ignore */ }
         try { google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
-        $('#view').innerHTML = ''; S.draftNode = null; // v4.8 L-06：登出即清畫面上的病人資料
+        $('#view').innerHTML = ''; S.draftNode = null; S.outbox = []; if (window.HCP_CARE) window.HCP_CARE.clear(); // v4.8 L-06：登出即清畫面上的病人資料
         S.dirty = false; location.hash = ''; location.reload();
       });
       if (b.settings.locked) toast('系統暫停寫入（管理者處理中）：仍可照常填寫，送出的紀錄會進入「待送出」，恢復後自動補送', 'err');
@@ -111,7 +111,7 @@
         obFlush();
         return;
       }
-      S.dirty = false; window.__outOk = true; S.draftNode = null; $('#view').innerHTML = '';
+      S.dirty = false; window.__outOk = true; S.draftNode = null; S.outbox = []; if (window.HCP_CARE) window.HCP_CARE.clear(); $('#view').innerHTML = '';
       try { sessionStorage.setItem('hcp_switch', '1'); sessionStorage.removeItem('hcp_mon'); } catch (e) { /* ignore */ }
       location.hash = ''; location.reload();
     }).catch(function (e) { S.token = null; $('#reloginMsg').textContent = '重新登入失敗：' + e.message; });
@@ -200,7 +200,7 @@
   function api(action, payload) {
     if (!S.token && S.boot) { needRelogin(); return Promise.reject(new Error('請先重新登入（畫面上方）')); } // v4.8：到期判定以後端為準（L-05）
     return fetch(S.cfg.apiUrl, {
-      method: 'POST', redirect: 'follow',
+      method: 'POST', redirect: 'follow', keepalive: action === 'care.save', // v5.7：萬一分頁被關掉，已送出的仍會寫入
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, idToken: S.token, payload: payload || {} })
     }).then(function (r) { return r.json(); }).then(function (j) {
@@ -260,19 +260,22 @@
 
   /* ---------- 路由 ---------- */
   window.addEventListener('hashchange', route); // 未送出的新增紀錄保留在記憶體，切回分頁可續填
-  window.addEventListener('beforeunload', function (e) { if (S.dirty || (S.outbox && S.outbox.length)) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (S.dirty || (S.outbox && S.outbox.length) || (careOn() && window.HCP_CARE.busy())) { e.preventDefault(); e.returnValue = ''; } });
+  function careOn() { return !!(window.HCP_CARE && S.boot && S.boot.care && S.boot.care.on); } // v5.7 新版記錄頁
   function currentView() { return (location.hash || '#home').slice(1); }
   var draftNode = null;
   function go(v) { if (currentView() === v) route(); else location.hash = '#' + v; }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('nav.tabs a[data-v]');
+    // v5.7：新版記錄頁開啟時，「記錄」分頁進新的一頁；舊畫面有未送出草稿時仍回舊畫面
+    if (a && a.getAttribute('data-v') === 'record' && careOn() && !(draftNode && S.dirty)) { e.preventDefault(); if (currentView() !== 'care') go('care'); return; }
     if (a && a.getAttribute('data-v') === currentView()) { e.preventDefault(); route(); } // 點目前分頁也重整
   });
   function route() {
     if (!S.boot) return;
     S.gen++;
     var v = currentView();
-    $$('nav.tabs a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-v') === v); });
+    $$('nav.tabs a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-v') === (v === 'care' ? 'record' : v)); });
     // v2.5 U12：有未送出的草稿時，「新增紀錄」分頁顯示提示點
     var ra = $('nav.tabs a[data-v=record]');
     if (ra) { ra.classList.toggle('draft', !!(draftNode && S.dirty) && v !== 'record'); ra.title = ra.classList.contains('draft') ? '有未送出的紀錄草稿' : ''; ra.setAttribute('aria-label', ra.classList.contains('draft') ? '記錄，有未送出草稿' : '記錄'); }
@@ -283,6 +286,7 @@
     window.scrollTo(0, 0);
     if (v === 'home') return viewHome(view);
     if (v === 'record') return viewRecord(view);
+    if (v === 'care') { if (careOn()) return window.HCP_CARE.view(view); location.hash = '#record'; return; }
     if (v === 'tasks') return viewTasks(view);
     if (v === 'history') return viewHistory(view);
     if (v === 'dashboard') return viewDashboard(view);
@@ -504,7 +508,7 @@
     var q = $('#hq');
     q.focus();
     if ($('#hfree')) $('#hfree').addEventListener('click', function () { startRecord({ entry: '面向' }); });
-    if ($('#hquick')) { $('#hquick').addEventListener('click', function () { v46Start('QUICK'); }); $('#hfull').addEventListener('click', function () { v46Start('FULL'); }); }
+    if ($('#hquick')) { $('#hquick').addEventListener('click', function () { careOn() ? careGo({ full: false }) : v46Start('QUICK'); }); $('#hfull').addEventListener('click', function () { careOn() ? careGo({ full: true }) : v46Start('FULL'); }); }
     var run = function () {
       var v = q.value.trim(), out = $('#hqres');
       if (!v) { out.innerHTML = ''; return; }
@@ -532,6 +536,9 @@
       if (!t) return;
       var v = q.value.trim();
       if (t.hasAttribute('data-mrn-hist')) { S.histMrn = v; go('history'); }
+      else if (careOn() && t.hasAttribute('data-mrn-new')) careGo({ mrn: v });
+      else if (careOn() && t.getAttribute('data-pick')) careGo({ drugs: [t.getAttribute('data-pick')] });
+      else if (careOn() && t.getAttribute('data-pk') && window.HCP_CARE.has(t.getAttribute('data-pk'))) careGo({ pack: t.getAttribute('data-pk') });
       else if (t.hasAttribute('data-mrn-new')) startRecord({ mrn: v, entry: '病人' });
       else if (t.getAttribute('data-pick')) startRecord({ drugs: [t.getAttribute('data-pick')], entry: '藥' });
       else if (t.getAttribute('data-pk')) startRecord({ pack: t.getAttribute('data-pk'), entry: '面向' });
@@ -809,7 +816,7 @@
       if (n && /^s\d+$/.test(n)) paintScale(n);
       if (n === 'issues' || n === 'needs' || /^s\d+$/.test(n || '')) paintOpt();
       if (n === 'qpick') onQuestionPick(f);
-      if (n === 'packs2') updateAvoid(f);
+      if (n === 'packs2') { updateAvoid(f); renderV41(f); }
       if (n === 'behaviors') {
         var any = vals(f, 'behaviors').length > 0;
         $('#ivBox', f).classList.toggle('hidden', !any);
@@ -1248,13 +1255,14 @@
     if (!v41() || !code) { box.innerHTML = ''; return; }
     var keep = {}; $$('#v41Box input:checked', f).forEach(function (x) { keep[x.name + '\u0001' + x.value] = 1; });
     var ck = function (n, v) { return !!keep[n + '\u0001' + v]; };
-    var rf = V.rf.filter(function (x) { return x[1] === 'ALL' || x[1] === code; });
+    var pk2 = vals(f, 'packs2').filter(function (c) { return c !== code; }); // v5.7：同時選多個病，每個病的危險徵兆都要問
+    var rf = V.rf.filter(function (x) { return x[1] === 'ALL' || x[1] === code || pk2.indexOf(x[1]) >= 0; });
     var l1 = V.l1.filter(function (x) { return x[1] === 'ALL' || x[1] === code; });
     var l0 = V.l0.filter(function (x) { return x[1] === code; });
     var probs = ((f._visit && f._visit.problems) || []);
     box.innerHTML =
       '<div class="v41tri" data-field="triage"><label class="f">急症分流（先問，有任一項先處置）</label><div class="chips">' +
-        rf.map(function (x) { return chip('rf', x[0], x[3] + '（' + V.rfAct[x[2]] + '）', ck('rf', x[0])); }).join('') + '</div>' +
+        rf.map(function (x) { return chip('rf', x[0], (pk2.indexOf(x[1]) >= 0 ? packName(x[1]) + '：' : '') + x[3] + '（' + V.rfAct[x[2]] + '）', ck('rf', x[0])); }).join('') + '</div>' +
         '<div id="v41TriMsg"></div></div>' +
       (l1.length ? '<div class="v41l1" data-field="assess"><label class="f">面向評估（問病人）</label>' + l1.map(function (x) {
         return '<div class="orow" role="radiogroup" aria-label="' + esc(x[2]) + '"><span class="otext">' + esc(x[2]) + '</span><span class="seg3">' +
@@ -3233,6 +3241,7 @@
     if (box && lis.length && !$$('li', box).length) box.innerHTML = '';
   };
   /** 入口：首頁「快速記錄／完整照護」 */
+  function careGo(o) { window.HCP_CARE.start(o); go('care'); }
   function v46Start(mode) { S.v46mode = mode; S.prefill46 = mode; startRecord({ entry: '面向' }); }
 
   /* ---------- 待追蹤（D07 主動聯絡／等回診；MC46-03 測試病歷號；MC46-23 科別） ---------- */
@@ -3356,7 +3365,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.5.4'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.7.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4161,7 +4170,6 @@
     var cb = $('#v51ChkBox .chips', f);
     cb.insertAdjacentHTML('afterend', '<div class="v52quick"><button type="button" class="btn small ghost" data-v52chk="NHI">已查無（健保雲端藥歷）</button> <button type="button" class="btn small ghost" data-v52chk="HIS">已查無（HIS）</button></div>');
     var tbCard = $('#taskWrap', f) && $('#taskWrap', f).closest('.card');
-    if (tbCard) $('h2', tbCard).insertAdjacentHTML('beforeend', ' <button type="button" class="btn small ghost" id="v52TbAll">全部答對（一鍵）</button>');
     $('#drugList', f).insertAdjacentHTML('beforebegin', '<div id="v52AllCont" class="hidden"><button type="button" class="btn small ghost" data-v52cont>全部續用（與上次相同）</button></div>');
     var pc = $('#qlist', f).closest('.card'); // 說明區
     if (pc) $('h2', pc).insertAdjacentHTML('beforeend', ' <button type="button" class="btn small ghost hidden" id="v52QToggle">展開說明題目</button>');
@@ -4173,7 +4181,6 @@
       if (t.closest('[data-v52chkedit]')) { $('#v51ChkBox', f).classList.remove('v52chkc'); return; }
       if ((b = t.closest('[data-v52edit]'))) { $('#v51Safe', f).classList.remove('v52coll'); $('[data-field="v52sex"]', f).classList.remove('v52coll'); return; }
       if ((b = t.closest('[data-v52chk]'))) { $('#v51ChkBox', f).classList.add('v52chkc'); var nt = $('#v52ChkNote', f); if (!nt) { $('#v51ChkBox .v52quick', f).insertAdjacentHTML('afterend', '<div class="note" id="v52ChkNote"></div>'); nt = $('#v52ChkNote', f); } nt.innerHTML = '已記錄：已查無（' + (b.getAttribute('data-v52chk') === 'NHI' ? '健保雲端藥歷' : 'HIS') + '） <button type="button" class="btn small ghost" data-v52chkedit>修改</button>'; v52Radio(f, 'v51chk', 'NONE'); var src = b.getAttribute('data-v52chk'); $$('input[name=v51chksrc]', f).forEach(function (x) { if (x.checked !== (x.value === src)) { x.checked = x.value === src; syncChip(x); } }); updateProgress(f); return; }
-      if (t.id === 'v52TbAll') { $$('input[name^="tb_"][value="Y"]', f).forEach(function (x) { if (x.offsetParent !== null && !x.checked) { x.checked = true; syncChip(x); x.dispatchEvent(new Event('change', { bubbles: true })); } }); f._v52.tbOne = true; t.textContent = '已一鍵全部答對（可逐項修改）'; updateProgress(f); return; }
       if (t.closest('[data-v52cont]')) { (f._drugs || []).forEach(function (c) { var o = f._v51d[c] = f._v51d[c] || {}; var d = drug(c); if (!(d && d.ha)) { o.st = 'CONT'; o.same = true; } }); v51DrugRows(f); updateProgress(f); return; }
       if (t.id === 'v52QToggle') { pc.classList.toggle('v52qopen'); t.textContent = pc.classList.contains('v52qopen') ? '收合說明題目' : '展開說明題目'; return; }
       var ex = t.closest('[data-v52ex]'); if (ex) { var row = ex.closest('.v51d'); row.classList.toggle('v52open'); ex.textContent = row.classList.contains('v52open') ? '收合' : '展開六要素'; }
@@ -4692,34 +4699,46 @@
   function obArm() { if (!obTimer) obTimer = setInterval(obFlush, 60000); }
   function obFlush() {
     if (obBusy || !S.outbox.length || !S.token) return;
+    var item = S.outbox.filter(function (x) { return !x.err; })[0]; // v5.7：需修正的那筆不擋後面的
+    if (!item) return;
     obBusy = true;
-    var item = S.outbox[0];
-    api('submit', { record: item.r }).then(function (res) {
-      S.outbox.shift(); obBusy = false;
-      toast('「待送出」已補送成功（末四碼 ' + item.tail + '，紀錄編號 ' + res.recordId + '）' + (res.dup ? '：先前已存檔，未重複寫入' : ''));
-      obBar(); if (S.outbox.length) setTimeout(obFlush, 1500); else { clearInterval(obTimer); obTimer = null; }
+    var out = function () { S.outbox = S.outbox.filter(function (x) { return x !== item; }); };
+    api(item.care ? 'care.save' : 'submit', item.care || { record: item.r }).then(function (res) {
+      out(); obBusy = false;
+      if (item.care) window.HCP_CARE.saved(item, res);
+      else toast('「待送出」已補送成功（末四碼 ' + item.tail + '，紀錄編號 ' + res.recordId + '）' + (res.dup ? '：先前已存檔，未重複寫入' : ''));
+      obBar(); if (S.outbox.length) setTimeout(obFlush, 300); else { clearInterval(obTimer); obTimer = null; }
     }, function (e) {
       obBusy = false; item.tries++;
       if (!obRetryable(e)) { item.err = e.message || '內容需修正'; item.why = '需修正'; }
-      else item.why = obWhy(e);
-      obBar();
+      else { item.why = obWhy(e); if (item.care && item.tries < 6) setTimeout(obFlush, item.tries * 4000); }
+      if (item.care) window.HCP_CARE.failed(item);
+      obBar(); if (item.err && S.outbox.some(function (x) { return !x.err; })) setTimeout(obFlush, 300);
     });
+  }
+  /** v5.7：新版記錄頁的存檔。先收下，背景送出；同一識別碼不會重複寫入 */
+  function obCare(payload, snap) {
+    var it = { care: payload, snap: snap, at: Date.now(), tries: 0, why: '存檔中', tail: String(payload.mrn).slice(-4), err: '' };
+    S.outbox.push(it); obBar(); obArm(); obFlush(); return it;
   }
   function obBar() {
     var bar = $('#obBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'obBar'; bar.className = 'obbar hidden'; bar.setAttribute('role', 'status'); var v = $('#view'); if (v && v.parentNode) v.parentNode.insertBefore(bar, v); else document.body.appendChild(bar); }
     if (!S.outbox.length) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
     bar.classList.remove('hidden');
-    bar.innerHTML = '<b>待送出 ' + S.outbox.length + ' 筆</b>（系統端問題，非填寫錯誤；每分鐘自動補送，請勿關閉此分頁） ' +
+    bar.innerHTML = (S.outbox.every(function (x) { return x.care && !x.err && x.tries < 2; }) ? '<b>存檔中 ' + S.outbox.length + ' 筆</b>（可以先照顧下一位；全部存好前請勿關閉此分頁） ' : '<b>待送出 ' + S.outbox.length + ' 筆</b>（系統會自動補送，請勿關閉此分頁） ') +
       '<button type="button" class="btn small" id="obNow">立即重送</button>' +
-      '<ul>' + S.outbox.map(function (x, i) { return '<li>末四碼 ' + esc(x.tail) + '｜' + new Date(x.at).toTimeString().slice(0, 5) + '｜' + esc(x.why) + (x.err ? '：' + esc(x.err) + ' <button type="button" class="btn small ghost" data-obfix="' + i + '">放回表單修正</button>' : '') + '</li>'; }).join('') + '</ul>';
+      '<ul>' + S.outbox.map(function (x, i) { return '<li>末四碼 ' + esc(x.tail) + '｜' + new Date(x.at).toTimeString().slice(0, 5) + '｜' + esc(x.why) + (x.err ? '：' + esc(x.err) + ' <button type="button" class="btn small ghost" data-obfix="' + i + '">' + (x.care ? '打開來改' : '放回表單修正') + '</button>' : '') + '</li>'; }).join('') + '</ul>';
     $('#obNow', bar).addEventListener('click', function () { S.outbox.forEach(function (x) { if (x.err) { x.err = ''; } }); obFlush(); });
     $$('[data-obfix]', bar).forEach(function (b) { b.addEventListener('click', function () {
       var i = +b.getAttribute('data-obfix'), x = S.outbox[i]; if (!x) return;
+      if (x.care) { if (window.HCP_CARE.busy()) { toast('先完成或清除目前這位，再打開來改', 'err'); return; } S.outbox.splice(i, 1); obBar(); window.HCP_CARE.reopen(x); go('care'); return; }
       if (draftNode && S.dirty) { toast('目前表單有未送出內容，請先送出或清除後再放回', 'err'); return; }
       S.outbox.splice(i, 1); obBar(); draftNode = x.f; S.dirty = true; go('record');
     }); });
   }
   window.addEventListener('online', function () { setTimeout(obFlush, 2000); });
+  window.HCP = { S: S, esc: esc, api: api, toast: toast, ask: ask, modal: modal, go: go, drug: drug, searchDrugs: searchDrugs, MRN_RE: MRN_RE, today: today, ymdAdd: ymdAdd, packName: packName, packLive: packLive, obCare: obCare, lastSource: lastSource, currentView: currentView,
+    old: function (mode, o) { S.v46mode = mode; S.prefill46 = mode; startRecord(o || { entry: '面向' }); } }; // v5.7 給 care.js 用
   start();
 })();
