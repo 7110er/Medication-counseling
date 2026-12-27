@@ -179,3 +179,9 @@ body.c-lock { overflow: hidden; } .care .bar { z-index: 30; } .care .no { color:
 .care .fold li.qrow { display: block; padding-block: 10px 12px; } .care .fold li.qrow p { margin: 0 0 6px; font-weight: 700; font-size: 17px; line-height: 1.45; } .care .fold li.qrow p small { display: block; font-weight: 500; font-size: 14px; } .care .fold li.qrow input { margin-top: 8px; }
 .care .chip.was { border-width: 3px; border-color: var(--navy); } .care .chip.w.on { background: #8A4B00; border-color: #8A4B00; color: #fff; }
 @media (max-width: 560px) { .inline:has(> #hq) { flex-wrap: wrap; } .inline > #hq { flex: 1 1 100%; } }
+/* v5.8.0 接著做什麼、還有發現什麼、舊草稿提醒 */
+.care .nxt { margin: 8px 0 0; padding: 8px 12px; border-left: 4px solid #8A4B00; background: #FFF6E8; font-size: 16px; line-height: 1.5; } .care .nxt b { margin-right: 8px; color: #8A4B00; } .care .nxt span { display: inline; }
+.care #c-x details > summary .n { margin-left: 10px; padding: 1px 8px; border-radius: 4px; background: var(--navy); color: #fff; font-size: 14px; } .care #c-x .st5 { margin: 12px 0 6px; font-weight: 700; } .care #c-x details > input, .care #c-x .c-drug + input { display: block; width: 100%; min-height: 48px; margin-top: 10px; border: 2px solid var(--navy); border-radius: 4px; padding: 0 12px; font-size: 17px; background: #fff; }
+.care .qa p { margin: 0 0 6px; line-height: 1.6; } .care .qa .chip { margin: 6px 0 10px; } .care .cf select { display: block; width: 100%; min-height: 48px; border: 2px solid var(--navy); border-radius: 4px; padding: 0 10px; font-size: 17px; background: #fff; }
+.care .draft { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.care .chip { max-width: 100%; white-space: normal; text-align: left; }

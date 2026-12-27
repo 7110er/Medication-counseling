@@ -267,12 +267,14 @@
   function go(v) { if (currentView() === v) route(); else location.hash = '#' + v; }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('nav.tabs a[data-v]');
-    // v5.7：新版記錄頁開啟時，「記錄」分頁進新的一頁；舊畫面有未送出草稿時仍回舊畫面
-    if (a && a.getAttribute('data-v') === 'record' && careOn() && !(draftNode && S.dirty)) { e.preventDefault(); if (currentView() !== 'care') go('care'); return; }
+    // v5.8：新版記錄頁開啟時，「記錄」分頁一律進新的一頁；舊畫面沒送出的草稿在新頁最上面提醒，可以打開送完
+    if (a && a.getAttribute('data-v') === 'record' && careOn()) { e.preventDefault(); if (currentView() !== 'care') go('care'); return; }
     if (a && a.getAttribute('data-v') === currentView()) { e.preventDefault(); route(); } // 點目前分頁也重整
   });
   function route() {
     if (!S.boot) return;
+    // v5.8：網址停在舊的記錄頁（書籤、上一頁）時，沒有要更正、也沒有草稿就帶到新的一頁
+    if (currentView() === 'record' && careOn() && !S.prefill && !draftNode) { history.replaceState(null, '', '#care'); }
     S.gen++;
     var v = currentView();
     $$('nav.tabs a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-v') === (v === 'care' ? 'record' : v)); });
@@ -538,7 +540,6 @@
       if (t.hasAttribute('data-mrn-hist')) { S.histMrn = v; go('history'); }
       else if (careOn() && t.hasAttribute('data-mrn-new')) careGo({ mrn: v });
       else if (careOn() && t.getAttribute('data-pick')) careGo({ drugs: [t.getAttribute('data-pick')] });
-      else if (careOn() && t.getAttribute('data-pk') && window.HCP_CARE.has(t.getAttribute('data-pk'))) careGo({ pack: t.getAttribute('data-pk') });
       else if (t.hasAttribute('data-mrn-new')) startRecord({ mrn: v, entry: '病人' });
       else if (t.getAttribute('data-pick')) startRecord({ drugs: [t.getAttribute('data-pick')], entry: '藥' });
       else if (t.getAttribute('data-pk')) startRecord({ pack: t.getAttribute('data-pk'), entry: '面向' });
@@ -606,8 +607,11 @@
 
   function startRecord(pre) {
     pre = pre || {};
+    // v5.8：記錄只留一個入口。更正舊紀錄、非用藥問題仍用舊表單，其餘一律進新版記錄頁
+    if (careOn() && !pre.fix && !pre.__old && pre.pack !== 'OTHER') { careGo(carePre(pre)); return; }
+    if (careOn() && !pre.__old && !pre.__ok) toast(pre.fix ? '更正舊紀錄用原本的表單。' : '非用藥問題用原本的表單。');
     if (draftNode && S.dirty && !pre.__ok) { ask('目前有未送出的紀錄，是否放棄並開始新的紀錄？', '放棄並開始新的').then(function (yes) { if (yes) startRecord(Object.assign({}, pre || {}, { __ok: true })); else go('record'); }); return; }
-    if (pre) delete pre.__ok;
+    delete pre.__ok; delete pre.__old;
     draftNode = null; S.dirty = false;
     S.prefill = pre || {};
     go('record');
@@ -3241,6 +3245,13 @@
     if (box && lis.length && !$$('li', box).length) box.innerHTML = '';
   };
   /** 入口：首頁「快速記錄／完整照護」 */
+  function carePre(p) {
+    var o = {}, pk = p.pack || '', has = pk && window.HCP_CARE.has(pk);
+    if (p.mrn) o.mrn = p.mrn; if (p.drugs && p.drugs.length) o.drugs = p.drugs.filter(function (c) { return S.drugIdx[c]; });
+    if (p.source) o.src = p.source;
+    if (has) o.pack = pk; else if (pk && pk !== 'OTHER') o.topic = packName(pk); // 特殊製劑、檢驗值等主題：先帶到題庫找核定過的回答
+    return o;
+  }
   function careGo(o) { window.HCP_CARE.start(o); go('care'); }
   function v46Start(mode) { S.v46mode = mode; S.prefill46 = mode; startRecord({ entry: '面向' }); }
 
@@ -3365,7 +3376,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.7.1'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.8.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4739,6 +4750,9 @@
   }
   window.addEventListener('online', function () { setTimeout(obFlush, 2000); });
   window.HCP = { S: S, esc: esc, api: api, toast: toast, ask: ask, modal: modal, go: go, drug: drug, searchDrugs: searchDrugs, MRN_RE: MRN_RE, today: today, ymdAdd: ymdAdd, packName: packName, packLive: packLive, obCare: obCare, lastSource: lastSource, currentView: currentView,
-    old: function (mode, o) { S.v46mode = mode; S.prefill46 = mode; startRecord(o || { entry: '面向' }); } }; // v5.7 給 care.js 用
+    old: function (mode, o) { S.v46mode = mode; S.prefill46 = mode; startRecord(Object.assign({ entry: '面向' }, o || {}, { __old: true })); },
+    oldDraft: function () { return !!(draftNode && S.dirty); }, openDraft: function () { go('record'); }, dropDraft: function () { draftNode = null; S.dirty = false; route(); },
+    /** 病人自己操作的裝置：適用的步驟（和後端同一套規則）；沒有裝置、未上線或由醫事人員操作就回空的 */
+    devSteps: function (c) { var d = drug(c), dv = d && d.device && (S.boot.devices || {})[d.device]; if (!dv || !dv.checklist || devAttr(c).self === 'N') return []; return applicable(dv, c, []).map(function (k) { return { id: k.id, text: k.text, critical: !!k.critical }; }); } }; // v5.7 給 care.js 用
   start();
 })();

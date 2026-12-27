@@ -1,4 +1,4 @@
-/* 疾病全人照護平台 v5.7.1 新版記錄頁 — 由 tools/build_care.sh 合併產生，請勿直接修改 */
+/* 疾病全人照護平台 v5.8.0 新版記錄頁 — 由 tools/build_care.sh 合併產生，請勿直接修改 */
 (function(){'use strict';
 /* 教具共用的小零件：全部是純函式，不碰畫面，可以用 node 測 */
 const X=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -53,12 +53,12 @@ T.AMI={cfg:[['date','nx','下一次確認日','沒有醫囑就留空'],['text','
  slip:(s,c)=>['抗血小板藥：到了確認日先問，不自己停。下一次確認日：'+(md(c.nx)||'還沒定，回診問心臟科')+(c.who?'，'+c.who:'')],
  prev:{m:[5,12],who:'forget',k:'help'},
  init:()=>({m:[]}),
- ask:s=>!s.d?'這 30 天，哪幾天一整天沒吃到？點那幾天。':s.m.length&&!s.who?'是誰決定的？':s.k===undefined?'牙醫說拔牙前先停這顆藥。棒子先交給誰？':'做完了。',
+ ask:s=>!s.d?'這 30 天，哪幾天一整天沒吃到？點那幾天。':s.m.length&&!s.who?'是誰決定的？':s.k===undefined?'牙醫說拔牙前先停這顆藥。您先找誰問？':'做完了。',
  view(s,p,c0){let g=R(0,0,360,250,A3);
   const pt=i=>{const L=150,r=74,per=2*L+2*Math.PI*r;let d=i/30*per;if(d<L)return[105+d,199];d-=L;if(d<Math.PI*r){const t=Math.PI/2-d/r;return[255+r*Math.cos(t),125+r*Math.sin(t)]}d-=Math.PI*r;if(d<L)return[255-d,51];d-=L;const t=-Math.PI/2-d/r;return[105+r*Math.cos(t),125+r*Math.sin(t)]};
   g+=R(17,37,326,176,A,'rx="88"')+R(47,67,266,116,W,'rx="58"');
   for(let i=0;i<30;i++){const[x,y]=pt(i),off=s.m.includes(i+1);g+=B('m',i+1,`第 ${i+1} 天沒吃`,C(x,y,12.5,off?RED:W)+tx(x,y+4.5,off?'×':i+1,12,{f:off?W:I,w:700}))}
-  g+=tx(180,104,'最近 30 天',15,{w:700})+tx(180,134,s.m.length?`掉棒 ${s.m.length} 天`:'棒子都在手上',22,{w:800,f:s.m.length?RED:A})+tx(180,160,p&&p.m?`上次掉 ${p.m.length} 天`:c0&&c0.nx?'下一次確認日：'+md(c0.nx):'還沒定的話，回診問心臟科',13);
+  g+=tx(180,104,'最近 30 天',15,{w:700})+tx(180,134,s.m.length?`漏了 ${s.m.length} 天`:'每天都有吃到',22,{w:800,f:s.m.length?RED:A})+tx(180,160,p&&p.m?`上次漏 ${p.m.length} 天`:c0&&c0.nx?'下一次確認日：'+md(c0.nx):'還沒定的話，回診問心臟科',13);
   let c='';
   if(!s.d)c=ROW(BT('d',1,s.m.length?'就這幾天':'每天都有吃',false,'m'));
   else if(s.m.length&&!s.who)c=ROW(BT('who','forget','忘記'),BT('who','self','自己停'),BT('who','out','沒藥了'),BT('who','doc','醫師叫停'));
@@ -106,7 +106,7 @@ T.STROKE={prev:{f:'first',h:10,n:3,k:'first'},
  read(s){const o=s.f==='first'&&s.k==='first'?'first':s.k&&s.k!=='no'?'help':s.k||(s.f==='no'?'no':undefined);const al=s.d&&s.n?['當天聯絡','藥沒順利吃進去：當天請語言治療或醫師看，不自己磨粉']:null;return{done:!!s.d,ok:o,val:s.d?s.n:undefined,unit:'天',t:'7 天吃藥受阻',low:true,al,rec:[['先打 119',OKT[s.f]||''],['最後正常時間',OKT[s.k]||'']]}}};
 
 T.TBI={prev:{a:'first',b:'first',p:1},pc:{ty:'預防',rd:'2027-01-02',who:'神經外科'},
- cfg:[['opt','ty','這顆抗癲癇藥是',['預防','治療','還不確定','沒吃']],['date','rd','哪天要有答案'],['opt','who','誰決定停或續',['神經外科','神經內科','急診','復健科']]],
+ cfg:[['opt','ty','這顆抗癲癇藥是',['預防','治療','還不確定','沒吃']],['date','rd','哪天要決定停或續'],['opt','who','誰決定停或續',['神經外科','神經內科','急診','復健科']]],
  need:c=>c.ty?'':'先選這顆抗癲癇藥是做什麼用的',
  slip:(s,c)=>c.ty==='沒吃'?[]:c.rd&&c.who?[`抗癲癇藥：${md(c.rd)} 要拿到 ${c.who} 醫師的決定。沒拿到前照吃，不自己停。`]:['抗癲癇藥：還沒定日期，藥師會聯絡。沒拿到決定前照吃，不自己停。'],
  init:()=>({}),
@@ -116,7 +116,7 @@ T.TBI={prev:{a:'first',b:'first',p:1},pc:{ty:'預防',rd:'2027-01-02',who:'神�
  view(s,p,c){let g=R(0,0,360,250,A3);const no=this.noT(c),n=c.ty==='沒吃'?'傷後注意':{'預防':'預防票','治療':'治療票','還不確定':'還沒確定'}[c.ty]||'覆核車票',ret=this.ret(p,c)&&s.dec===undefined;
   g+=PA('M22,34 H338 V104 A14,14 0 0 0 338,132 V206 H22 V132 A14,14 0 0 0 22,104Z',W)+R(22,34,316,42,A)+tx(40,62,n,20,{a:'start',f:W,w:800})+tx(322,61,'抗癲癇藥',15,{a:'end',f:W})+PA('M44,118 H316','none','stroke="var(--sh)" stroke-width="2" stroke-dasharray="4 6"');
   if(c.ty==='沒吃')g+=tx(180,108,'受傷後 24 小時要有大人陪',18,{w:800})+tx(180,154,'難叫醒、抽搐、一直吐都要就醫',16,{w:700});
-  else{const F=[['今天',md(c._t),40,84],['哪天要有答案',c.rd?md(c.rd):'空白',182,84],['這顆藥','照原來的吃',40,128],['誰決定',c.who?c.who+'醫師':'空白',182,128]];
+  else{const F=[['今天',md(c._t),40,84],['決定日',c.rd?md(c.rd):'空白',182,84],['這顆藥','照原來的吃',40,128],['誰決定',c.who?c.who+'醫師':'空白',182,128]];
   F.forEach(([t,v,x,y],i)=>{const hit=(i===1&&okA(s.a))||(i===3&&okA(s.b));const q=R(x-8,y,i%2?158:136,i<2?32:42,hit?A2:'transparent','rx="4"')+tx(x,y+13,t,12,{a:'start',f:hit?I:'var(--mut)'})+tx(x,y+30,v,15.5,{a:'start',w:700});g+=!no&&!s.p&&!ret?B('f',i,t+v,q):q})}
   g+=tx(180,194,'難叫醒、抽搐、手腳沒力，打 119',15,{w:700,f:RED});
   if(s.p===1)g+=C(180,34,13,A3)+tx(180,232,'剪好票了，等醫師的決定',15,{w:700,f:A});
@@ -185,7 +185,7 @@ T.COPD={cfg:[['opt','rt','走哪一段路（每次同一段）',['家到市場',
 
 const AKZ=['等決定','可以吃回來','以後不要吃'];
 T.AKD={prev:{z:{0:0,1:2,2:0},dg:0,e:1,k:'help'},pc:{d:[{n:'血壓藥',z:'等決定'},{n:'止痛藥',z:'以後不要吃'},{n:'利尿劑',z:'等決定'}],rd:'2027-01-09',who:'腎臟科'},
- cfg:[['rows','d','停掉的藥（最多 3 顆，照醫師的決定選）',3,[['text','n','藥名'],['opt','z','',AKZ]]],['date','rd','哪天要有答案'],['text','who','誰決定','例如：腎臟科 王醫師']],
+ cfg:[['rows','d','停掉的藥（最多 3 顆，照醫師的決定選）',3,[['text','n','藥名'],['opt','z','',AKZ]]],['date','rd','哪天要決定吃不吃回來'],['text','who','誰決定','例如：腎臟科 王醫師']],
  rs:c=>(c.d||[]).filter(x=>x&&x.n&&x.z).slice(0,3),
  need(c){return this.rs(c).length?'':'先填停掉的藥，選好現在是哪一格'},
  slip(s,c){return this.rs(c).map(x=>`${x.n}：${x.z}${x.z==='等決定'?`，${md(c.rd)||'日期由藥師再通知'}${c.who?'，'+c.who:''}`:''}`)},
@@ -338,7 +338,7 @@ T.TJR={prev:{a:1,g:2,k:'first',j:'help'},pc:{vt:'短期，有最後一天',ld:'2
 
 const ERT=['要停','不可停','等通知'],ERS=['沒人通知','吃回來了','醫師說不用恢復','還在等條件'];
 T.ERAS={prev:{mv:0,ch:{0:1,1:1,2:0},k:'help',i:9},pc:{sg:'手術前',od:'2027-01-08',d:[{n:'血栓藥',t:'要停',l:'2027-01-05'},{n:'排糖藥',t:'要停',l:'2027-01-04'},{n:'巴金森藥',t:'不可停'}]},
- cfg:[['opt','sg','現在是',['手術前','手術後，或手術取消']],['date','od','開刀日'],['rows','d','手術前後有交代的藥（最多 3 顆，照醫囑）',3,[['text','n','藥名'],['opt','t','',ERT],['date','l','最後一次']]],['text','who','誰會通知恢復','例如：個管師、麻醉科']],
+ cfg:[['opt','sg','現在是',['手術前','手術後，或手術取消']],['date','od','開刀日'],['rows','d','手術前後有交代的藥（最多 3 顆，照醫囑）',3,[['text','n','藥名'],['opt','t','',ERT],['date','l','最後一次']]],['text','who','誰會通知可以吃回來','例如：個管師、麻醉科']],
  rs:c=>(c.d||[]).filter(x=>x&&x.n&&x.t).slice(0,3),
  need(c){return!c.sg?'先選手術前或手術後':!this.rs(c).length?'先填藥名，選「要停、不可停、等通知」':this.rs(c).some(x=>x.t==='要停'&&!x.l)?'要停的藥，填最後一次是哪天':''},
  post:c=>c.sg==='手術後，或手術取消',
@@ -381,7 +381,7 @@ T.PAIN={cfg:[['opt','op','有用嗎啡類止痛藥',['有','沒有']],['opt','lx
  act(s,a,v){if(a==='chg'){delete s.w;delete s.lv;delete s.sl;delete s.k}else if(a==='k')ANS(s,'k',v===1);else s[a]=v},
  read(s,p,c){return{done:okA(s.k),ok:s.k,val:s.lv,unit:'',t:s.w===undefined?'那件事':`「${WT[s.w]}」`,yn:['做不到','做一點','做得到'],low:false,same:s.w,bad:s.sl===1,al:s.sl===1?['當天聯絡','太想睡：不算達成，今天聯絡開藥團隊']:s.sl===2?['當天聯絡','便秘：先問有沒有劇痛、嘔吐、沒排氣，再請醫師調瀉劑']:c&&c.op==='有'&&c.lx==='沒有'?['當天聯絡','規律用嗎啡類但沒有瀉劑：今天請開藥醫師評估']:null,rec:[['嗎啡類',c&&c.op||''],['太想睡或便秘',['都沒有','太想睡','便秘'][s.sl]||'']]}}};
 
-T.DDH={cfg:[['text','tel','骨科核定的電話','院內分機或門診電話']],
+T.DDH={cfg:[['text','tel','骨科給的聯絡電話','院內分機或門診電話']],
  slip:(s,c)=>c.tel?['骨科電話：'+c.tel]:[],
  prev:{l:0,r:0,hd:0,ph:1,k:'help'},
  init:()=>({}),
@@ -450,7 +450,7 @@ T.INFECT={prev:{e:'first',sc:8,k:'first',sd:1},pc:{ty:'有結束日',sd:'2026-12
 const MQ=['怕忘記吃','怕拿錯包','擔心副作用','沒有'];
 const MT=['早餐後','中餐後','晚餐後','早晚餐後','三餐後','睡前','需要時'],MC=['半顆','1 顆','2 顆','3 顆'];
 T.MED={prev:{b:'help',t:'first',o:1,q:1},pc:{kd:'改量',n:'血壓藥',tm:'早餐後',ct:'2 顆',oc:'1 顆'},
- cfg:[['opt','kd','今天這顆藥',['新開','改量','改時間','停掉','沒有改']],['text','n','藥名'],['opt','tm','什麼時候吃',MT],['opt','ct','每次幾顆',MC],['opt','oc','以前每次幾顆',MC],['opt','ot','以前什麼時候吃',MT],['num','nn','今天共改幾處','1 處就不用填']],
+ cfg:[['opt','kd','今天這顆藥',['新開','改量','改時間','停掉','沒有改']],['text','n','藥名'],['opt','tm','什麼時候吃',MT],['opt','ct','每次幾顆',MC],['opt','oc','以前每次幾顆',MC],['opt','ot','以前什麼時候吃',MT],['num','nn','今天一共改了幾處','1 處就不用填']],
  show:{oc:c=>c.kd==='改量',ot:c=>c.kd==='改時間',tm:c=>c.kd!=='停掉',ct:c=>c.kd!=='停掉'},
  c0:x=>x.drugs[0]?{n:x.drugs[0].brand}:{},
  need:c=>!c.kd?'先選這顆藥今天怎麼了':!c.n?'先填藥名':c.kd==='停掉'?'':!c.tm||!c.ct?'先選什麼時候吃、每次幾顆':c.kd==='改量'&&(!c.oc||c.oc===c.ct)?'先選以前每次幾顆':c.kd==='改時間'&&(!c.ot||c.ot===c.tm)?'先選以前什麼時候吃':'',
@@ -488,11 +488,15 @@ const LVO=['119','急診','當場處理','當天聯絡','轉介'],URG=['119','�
 const OPS={SELF:'本人',FAM:'家人或照顧者',PICK:'代領的人',PHA:'藥師代點'};
 const WHY=['沒做','不適用','答不出來','代領','住院中','醫囑改變'];
 /* 每個病都問一次：[代碼, 名稱, 問句, 沒事的答案, 有事的答案, 下次可以沿用] */
-const CM=[['list','藥單','藥袋上的藥，跟您現在吃的一樣嗎？','一樣','不一樣',1],['otc','自己買的藥','有沒有吃成藥、中藥、保健品？','沒有吃','有吃',1],['miss','7 天漏藥','過去 7 天有沒有漏吃，或自己停掉？','都有吃','有漏吃或停掉',0],['er','急診或住院','上次見面後，有沒有去過急診或住院？','沒有去','有去',0],['care','最在意的事','今天最想先弄清楚哪一件事？','沒有特別想問','有想問的',1],['alg','過敏','以前吃藥過敏過嗎？','沒有過敏','有過敏',1]];
+const CM=[['list','藥單','藥袋上的藥，跟您現在吃的一樣嗎？','一樣','不一樣',1,'先知道他真的在吃什麼，再教別的。','寫下哪一顆；要停要改，由藥師聯絡開藥醫師。'],['otc','自己買的藥','有沒有吃成藥、中藥、保健品？','沒有吃','有吃',1,'最容易重複成分，病人常常不會主動講。','請他拿來或拍照，看成分有沒有重複。'],['miss','7 天漏藥','過去 7 天有沒有漏吃，或自己停掉？','都有吃','有漏吃或停掉',0,'效果不好時，先分清楚是藥沒效，還是沒吃到。','問原因：忘記、不舒服，還是不想吃。'],['er','急診或住院','上次見面後，有沒有去過急診或住院？','沒有去','有去',0,'去過的人，藥常常改過。','重新對一次藥單。'],['care','最在意的事','今天最想先弄清楚哪一件事？','沒有特別想問','有想問的',1,'先回答他最想知道的，他才聽得進別的。','先回答這一件。'],['alg','過敏','以前吃藥過敏過嗎？','沒有過敏','有過敏',1,'領新藥前一定要知道。','對一下今天的藥，也看病歷有沒有登記。']];
+/* 第一次來沒有「上次見面」；MED 的教具本來就會問最在意的事，不重複問 */
+const cmQ=r=>r[0]==='er'&&!(U.open&&U.open.n)?'最近 3 個月，有沒有去過急診或住院？':r[2];
+const cmRows=()=>CM.filter(r=>!(r[0]==='care'&&U.ps.includes('MED')));
 const same=(r,l)=>r[5]&&l&&l!==r[3];
 const D=p=>L.pack[p];
+let LSUP={sup:'',supT:''};
 const newKey=()=>{let s='';const a=new Uint8Array(12);(window.crypto||{getRandomValues:x=>x.forEach((_,i)=>x[i]=Math.random()*256)}).getRandomValues(a);a.forEach(b=>s+=('0'+b.toString(16)).slice(-2));return'c57-'+s};
-const fresh=o=>Object.assign({st:'start',mrn:'',src:H().lastSource()||'OPD',ward:'',ps:[],i:0,full:false,drugs:[],op:'SELF',ss:{},cm:{},cmt:{},closed:[],open:null,oe:'',t0:0,ph:0,pt:0,sos:null,fs:false,note:'',nofu:false,key:newKey(),kw:'',dq:'',grp:'',ask:null,err:''},o||{});
+const fresh=o=>Object.assign({st:'start',mrn:'',src:H().lastSource()||'OPD',ward:'',ps:[],i:0,full:false,drugs:[],op:'SELF',ss:{},cm:{},cmt:{},closed:[],solved:[],x:{beh:{ev:'',codes:[],stop:'',note:'',iv:[],acc:''},ref:[],dev:{},q:[],qt:'',qk:'',age:'',poly:'',sup:LSUP.sup,supT:LSUP.supT},xo:{},open:null,oe:'',t0:0,ph:0,pt:0,sos:null,fs:false,note:'',nofu:false,key:newKey(),kw:'',dq:'',grp:'',ask:null,err:''},o||{});
 const off=p=>((H().S.boot.care||{}).off||[]).includes(p);
 const live=p=>!!(L&&L.pack[p]&&T[p]&&H().packLive(p));
 const e0=p=>U.ss[p];
@@ -507,7 +511,7 @@ const toolOn=p=>!off(p)&&!e0(p).man;
 const okOf=p=>toolOn(p)&&rd(p).done&&rd(p).ok||e0(p).mok||'';
 function addPack(p){if(U.ps.includes(p)||U.ps.length>=3)return;U.ps.push(p);const l=prevOf(p),t=T[p],c={};if(t.c0)Object.assign(c,t.c0(ctx())||{});if(l&&l.c)Object.assign(c,cp(l.c));
  (t.cfg||[]).forEach(f=>{if(f[0]==='rows'&&!c[f[1]])c[f[1]]=U.drugs.slice(0,f[3]).map(d=>({n:(H().drug(d)||{}).brand||''}))});
- U.ss[p]={c,s:t.init(ps(p),c),h:[],o:undefined,alt:0,fu:D(p).fu0||0,x:{},lk:{},balt:'',man:false,mok:'',tn:0};if(U.st==='care')U.ps.forEach(q=>{if(q===p)e0(q).o=undefined})}
+ U.ss[p]={c,s:t.init(ps(p),c),h:[],o:undefined,alt:0,fu:D(p).fu0||0,be:[],bn:0,lk:{},man:false,mok:'',tn:0};if(U.st==='care')U.ps.forEach(q=>{if(q===p)e0(q).o=undefined})}
 function rmPack(p){U.ps=U.ps.filter(q=>q!==p);delete U.ss[p];U.i=Math.min(U.i,Math.max(0,U.ps.length-1))}
 function reinit(){U.ps.forEach(p=>{const e=e0(p);if(!e.h.length){const l=prevOf(p);if(l&&l.c)e.c=Object.assign({},cp(l.c),e.c);e.s=T[p].init(ps(p),e.c)}})}
 
@@ -520,14 +524,16 @@ function openHtml(){const o=U.open;if(U.oe==='…')return'<p class="hint">正在
  else{const v=o.last[0];h=`<p class="c-same"><b>上次 ${X(v.date)}</b>　${X([v.dept,v.name,v.age?v.age+' 歲':'',v.who?v.who+' 藥師':''].filter(Boolean).join('，'))}${U.st==='start'?'<br><small>和眼前的人對得上，再往下。</small>':''}</p>`;
   const todo=Object.keys(o.tools).filter(p=>live(p)&&!U.ps.includes(p));if(todo.length&&U.st==='start')h+=`<div class="bs">${todo.slice(0,4).map(p=>`<button type="button" class="chip k" data-add="${p}">接著上次：${X(D(p).n)}${o.tools[p].todo?'（教具沒做完）':''}</button>`).join('')}</div>`}
  return h}
-/* 上次交代要處理的事：放在危險徵兆後面，危險徵兆一進來就看得到 */
-function gapsHtml(){const o=U.open;return o&&o.gaps.length?`<section class="sec"><h2>上次要處理的<em>有結果就點，下次不再出現</em></h2><ul class="fold">${o.gaps.map(g=>`<li><span>${X(g.date.slice(5).replace('-','/'))}　${X(g.t)}${g.who?'（'+X(g.who)+'）':''}</span><span class="two"><button type="button" data-close="${X(g.id)}" class="${U.closed.includes(g.id)?'on':''}">有答案了</button></span></li>`).join('')}</ul></section>`:''}
+/* 上次交代要處理的事，和舊紀錄裡還沒解決的問題：放在危險徵兆後面，危險徵兆一進來就看得到 */
+function gapsHtml(){const o=U.open;if(!o)return'';const a=(o.gaps||[]).map(g=>({id:g.id,k:'close',on:U.closed.includes(g.id),d:g.date,t:g.t,s:g.who?'交代給'+g.who:''})).concat((o.open||[]).map(g=>({id:g.id,k:'solve',on:U.solved.includes(g.id),d:g.date,t:g.t,s:g.next||''})));
+ const li=g=>`<li><span>${X(g.d.slice(5).replace('-','/'))}　${X(g.t)}${g.s?`<small>　${X(g.s)}</small>`:''}</span><span class="two"><button type="button" data-${g.k}="${X(g.id)}" class="${g.on?'on':''}" aria-pressed="${g.on}">${g.on?'✓ ':''}已經處理好</button></span></li>`;
+ return a.length?`<section class="sec"><h2>以前留下、還沒解決的<em>解決了就點，下次不再出現</em></h2><ul class="fold">${a.slice(0,4).map(li).join('')}</ul>${a.length>4?`<details data-xo="gp" ${U.xo.gp?'open':''}><summary>還有 ${a.length-4} 件</summary><ul class="fold">${a.slice(4).map(li).join('')}</ul></details>`:''}</section>`:''}
 
 /* ---------- 第一步：誰、哪個病 ---------- */
 const canGo=()=>H().MRN_RE.test(U.mrn)&&!!U.src&&U.ps.length>0;
 function start(){const k=U.kw.trim().toLowerCase(),list=L.order.filter(p=>live(p)&&(!U.grp||GP[p]===U.grp)&&(!k||(D(p).n+D(p).tool+p).toLowerCase().includes(k)));
  const S=(H().S.boot.codes||{})['病人來源']||[],u=H().S.boot.units||{wards:[],depts:[]},inp=U.src==='IPD'||U.src==='DC';
- return`<div class="c-wrap"><div class="c-top"><h1>先看危險，再讓病人動手</h1><button type="button" class="lk" data-do="score">成效</button><button type="button" class="lk" data-do="old">原本的畫面</button></div>
+ return`<div class="c-wrap"><div class="c-top"><h1>先看危險，再讓病人動手</h1><button type="button" class="lk" data-do="score">成效</button></div>${H().oldDraft&&H().oldDraft()?'<p class="act draft"><span>舊畫面還有一筆沒送出的紀錄。</span><span class="bs"><button type="button" class="chip k" data-do="dopen">打開送完</button><button type="button" class="chip" data-do="ddrop">不要了</button></span></p>':''}
  <section class="sec"><h2>1　病人</h2><div class="c-id"><label>病歷號<input id="c-mrn" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="20" value="${X(U.mrn)}" placeholder="照藥袋輸入，前面的 0 也要"></label>
  <label>${inp?'病房':'科別'}（選填）<input id="c-ward" autocomplete="off" list="c-wl" value="${X(U.ward)}" placeholder="${inp?'8B-29/心臟內科':'心臟血管內科'}"></label><datalist id="c-wl">${(inp?u.wards:u.depts).map(x=>`<option value="${X(x)}">`).join('')}</datalist></div>
  <div class="bs">${S.map(x=>`<button type="button" class="chip${U.src===x.code?' on':''}" data-src="${X(x.code)}">${X(x.text)}</button>`).join('')}</div><div id="c-open" aria-live="polite">${openHtml()}</div></section>
@@ -561,34 +567,58 @@ function stage(p){const e=e0(p),t=T[p],d=D(p),c=cfg(p),l=ps(p),lock=e.o===undefi
  return`<div class="q"><small>${dn?'做完了，今天記住這一句':X(d.tool)+'　轉給病人看'}</small><p>${lock?'先看危險，再轉給病人':need?'藥師先填一格':dn?X(e.alt?d.alt[e.alt-1][1]:d.say):X(t.ask(e.s,l,c))}</p></div><div id="c-tool" class="${lock||need?'lock':''}">${v}</div><div class="stbar"><button type="button" class="lk" data-do="undo" ${e.h.length?'':'disabled'}>退一步</button><button type="button" class="lk" data-do="reset" ${e.h.length?'':'disabled'}>重做</button>${U.fs?`<button type="button" class="go" data-do="back">${dn?'做完了，交回藥師':'交回藥師'}</button>`:`<button type="button" class="lk" data-do="fs" ${lock||need?'disabled':''}>放大給病人</button><button type="button" class="lk" data-do="man">不用教具，直接問一句</button>`}</div>`}
 function cfgHtml(p){const t=T[p],c=e0(p).c;if(!t.cfg||off(p)||e0(p).man)return'';const fld=(f,path,val)=>{const[ty,k,lb,o]=f,pt=path+k,v=val[k];if(ty==='opt')return`<div class="cf"><span>${X(lb)}</span><div class="bs">${o.map(x=>`<button type="button" class="chip${v===x?' on':''}" data-c="${pt}" data-cv="${X(x)}">${X(x)}</button>`).join('')}</div></div>`;return`<label class="cf"><span>${X(lb)}</span><input data-ci="${pt}" type="${ty==='date'?'date':'text'}" ${ty==='num'?'inputmode="decimal"':''} maxlength="30" autocomplete="off" value="${X(v||'')}" placeholder="${X(o||'')}"></label>`};
  const h=t.cfg.filter(f=>!(t.show&&t.show[f[1]]&&!t.show[f[1]](c))).map(f=>{if(f[0]!=='rows')return fld(f,'',c);const a=c[f[1]]||[],n=Math.min(f[3],Math.max(1,a.filter(x=>x&&x.n).length+1));let s='';for(let i=0;i<n;i++)s+=`<div class="crow">${f[4].map(g=>(g[1]==='l'&&(a[i]||{}).t!=='要停')?'':fld(g,f[1]+'.'+i+'.',a[i]||{})).join('')}</div>`;return`<div class="cf"><span>${X(f[2])}</span>${s}</div>`}).join('');
- const nd=t.need?t.need(cfg(p)):'';return`<section class="sec cfg"><h2>藥師先填<em>${nd?X(nd):'填好了，要改再點'}</em></h2><details ${nd||e0(p).co?'open':''} data-co><summary>${X(D(p).tool)}要用的資料</summary>${h}</details></section>`}
+ const nd=t.need?t.need(cfg(p)):'';return`<section class="sec cfg"><h2>藥師先填<em>${nd?X(nd):'填好了，要改再點'}</em></h2><p class="hint">填了會直接出現在病人動手做的畫面上。</p><details ${nd||e0(p).co?'open':''} data-co><summary>${X(D(p).tool)}要用的資料</summary>${h}</details></section>`}
 const atc=re=>ctx().drugs.some(d=>re.test(d.atc||''));
 function remind(){const a=[];if(atc(/^(J01|N02|M01)/))a.push('新的抗生素或止痛藥：過敏再問一次。');if(U.ps.includes('DM')||atc(/^A10/))a.push('生病吃不下，當天打電話。用胰島素的人不可自己停基礎胰島素；吐到喝不下、意識不清或很喘，直接去急診或打 119。');return a}
-/* ---------- 先看這些：一題一問，答案直接點；上次的答案留著，只要改有變的 ---------- */
+/* ---------- 這個病要先確認的事：一題一問，答案直接點；每題寫明為什麼問，點到要留意的就寫接著做什麼 ---------- */
 const cl0=t=>t.replace(/^!/,'');
 const lkPrev=p=>{const v=U.open&&U.open.lk&&U.open.lk[p]&&U.open.lk[p].a||{},o={};(D(p).lk||[]).forEach(r=>{const a=(v[r[0]]||[]).filter(x=>r[4].some(y=>cl0(y)===x));if(a.length)o[r[0]]=a});return o};
 const lkWarn=(p,a)=>(D(p).lk||[]).map(r=>{const w=(a[r[0]]||[]).filter(x=>r[4].includes('!'+x));return w.length?r[0]+' '+w.join('、'):''}).filter(Boolean);
+const lkAct=(r,t)=>(r[6]||{})[t]||(r[4].includes('!'+t)?(r[6]||{})['*']||'':'');
+const lkNote=(p,a)=>(D(p).lk||[]).map(r=>{const w=(a[r[0]]||[]).filter(x=>r[4].includes('!'+x));return w.length?r[0]+' '+w.join('、')+'。'+[...new Set(w.map(x=>lkAct(r,x)).filter(Boolean))].join(''):''}).filter(Boolean);
+const acts=a=>{const b=[...new Set(a.filter(Boolean))];return b.length?`<p class="nxt"><b>接著</b>${b.map(x=>`<span>${X(x)}</span>`).join('')}</p>`:''};
 function lkHtml(p){const e=e0(p),v=lkPrev(p),n=Object.keys(v).length,left=Object.keys(v).some(k=>!e.lk[k]);
- return`<section class="sec"><h2>先看這些<em>${n?'粗框是上次的答案，有變才改':'知道的點一下，不知道就空著'}</em></h2>${n&&left?'<button type="button" class="chip k" data-do="lksame">都和上次一樣</button>':''}<ul class="fold">${D(p).lk.map((r,i)=>`<li class="qrow"><p>${X(r[1])}<small>${X(r[2])}${r[3]?'，可以點好幾個':''}</small></p><div class="bs">${r[4].map((o,j)=>{const t=cl0(o);return`<button type="button" class="chip${o[0]==='!'?' w':''}${(e.lk[r[0]]||[]).includes(t)?' on':''}${(v[r[0]]||[]).includes(t)?' was':''}" data-lk="${i}" data-j="${j}" aria-pressed="${(e.lk[r[0]]||[]).includes(t)}">${X(t)}</button>`}).join('')}</div></li>`).join('')}</ul></section>`}
+ return`<section class="sec"><h2>這個病要先確認的事<em>${n?'粗框是上次的答案，有變才改':'知道的點一下，不知道就空著'}</em></h2>${n&&left?'<button type="button" class="chip k" data-do="lksame">都和上次一樣</button>':''}<ul class="fold">${D(p).lk.map((r,i)=>`<li class="qrow"><p>${X(r[1])}<small>${X(r[5]||'')}${r[5]?'　':''}（${X(r[2])}${r[3]?'，可以點好幾個':''}）</small></p><div class="bs">${r[4].map((o,j)=>{const t=cl0(o);return`<button type="button" class="chip${o[0]==='!'?' w':''}${(e.lk[r[0]]||[]).includes(t)?' on':''}${(v[r[0]]||[]).includes(t)?' was':''}" data-lk="${i}" data-j="${j}" aria-pressed="${(e.lk[r[0]]||[]).includes(t)}">${X(t)}</button>`}).join('')}</div>${acts((e.lk[r[0]]||[]).map(t=>lkAct(r,t)))}</li>`).join('')}</ul></section>`}
+/* ---------- 還有發現什麼：完整模式才出現，全部選填；代碼沿用原本的，指標接得起來 ---------- */
+const cod=t=>((H().S.boot.codes||{})[t]||[]);
+const V8=()=>H().S.boot.v38||{};
+const chp=(k,v,t,on,w)=>`<button type="button" class="chip${w?' w':''}${on?' on':''}" data-${k}="${X(v)}" aria-pressed="${!!on}">${X(t)}</button>`;
+const xd=(k,t,sub,body,n)=>`<details data-xo="${k}" ${U.xo[k]?'open':''}><summary>${t}${n?`<b class="n">${X(n)}</b>`:''}</summary><p class="hint">${sub}</p>${body}</details>`;
+const devs=()=>U.drugs.map(c=>({c,b:(H().drug(c)||{}).brand||c,s:H().devSteps?H().devSteps(c):[]})).filter(x=>x.s.length);
+function xHtml(){const x=U.x,b=x.beh,v=V8(),bc=cod('不當用藥行為').filter(c=>c.code!=='M12'),dv=devs(),last=(U.open&&U.open.last||[]).find(z=>z.age),dn=dv.filter(d=>Object.keys(x.dev[d.c]||{}).length);
+ return`<section class="sec" id="c-x"><h2>還有發現什麼嗎<em>都是選填，有才點</em></h2>
+ ${xd('beh','吃藥的方式有沒有問題','漏吃、自己停、重複吃都算。記下來，下一位才知道要追哪一件。',`<div class="bs">${chp('xe','NONE','問過了，沒有問題',b.ev==='NONE')}${chp('xe','FOUND','有問題',b.ev==='FOUND',1)}</div>${b.ev==='FOUND'?`<p class="st5">是哪一種（可以點好幾個）</p><div class="bs">${bc.map(c=>chp('xb',c.code,c.text,b.codes.includes(c.code),1)).join('')}</div>${b.codes.includes('M01')?`<p class="st5">為什麼停掉</p><div class="bs">${Object.entries(v.stopR||{}).map(([k,t])=>chp('xs',k,t,b.stop===k)).join('')}</div>`:''}${b.codes.includes('M11')?`<input id="c-xn" maxlength="60" value="${X(b.note)}" placeholder="是什麼情形，不寫姓名、電話" aria-label="是什麼情形">`:''}<p class="st5">您怎麼處理（可以點好幾個）</p><div class="bs">${Object.entries(v.ivm||{}).filter(([k])=>k!=='REFER').map(([k,t])=>chp('xi',k,t,b.iv.includes(k))).join('')}</div><p class="st5">病人接受嗎</p><div class="bs">${Object.entries(v.acc||{}).map(([k,t])=>chp('xa',k,t,b.acc===k)).join('')}</div>`:''}`,b.ev==='FOUND'?b.codes.length+' 項':b.ev==='NONE'?'沒有':'')}
+ ${xd('ref','要轉給誰','點了，對方的「待追蹤」會看到這位病人。',`<div class="bs">${cod('職類').filter(c=>c.code!=='EXT'&&c.code!=='PHA').map(c=>chp('xr',c.code,c.text,x.ref.includes(c.code))).join('')}</div>`,x.ref.length?x.ref.length+' 位':'')}
+ ${dv.length?xd('dev','吸入器、針筒會不會用','請他做一次給您看，照步驟點。沒看到的空著。',dv.map(d=>`<p class="st5">${X(d.b)}</p><ul class="fold">${d.s.map(k=>`<li><span>${X(k.text)}${k.critical?'<small>　關鍵步驟</small>':''}</span><span class="two">${[['Y','做對'],['N','做錯']].map(([z,t])=>`<button type="button" data-xd="${X(d.c)}|${X(k.id)}" data-v="${z}" class="${(x.dev[d.c]||{})[k.id]===z?'on':''}">${t}</button>`).join('')}</span></li>`).join('')}</ul>`).join(''),dn.length?dn.length+' 支':''):''}
+ ${xd('q','病人還問了什麼','先找核定過的回答照著說；找不到就寫下來，團隊再補。',`${x.q.length?`<div class="bs">${x.q.map(q=>`<button type="button" class="chip on" data-xq="${X(q.id)}">${X(cl(q.q,30))}　×</button>`).join('')}</div>`:''}<div class="c-drug"><input id="c-xk" type="search" autocomplete="off" value="${X(x.qk)}" placeholder="打關鍵字，例如：葡萄柚" aria-label="找核定過的回答"><div id="c-xr">${xRes()}</div></div><input id="c-xt" maxlength="60" value="${X(x.qt)}" placeholder="找不到的問題寫這裡，不寫姓名、電話" aria-label="找不到的問題">`,x.q.length+(x.qt.trim()?1:0)?x.q.length+(x.qt.trim()?1:0)+' 題':'')}
+ ${xd('age','年齡和長期吃幾種藥','65 歲以上、吃 5 種以上的人，成效會分開看。',`<label class="cf"><span>年齡</span><input id="c-xg" inputmode="numeric" maxlength="3" value="${X(x.age)}" placeholder="${last&&last.age?'上次 '+X(last.age)+' 歲':'例如 78'}"></label><p class="st5">長期吃的藥有幾種（別家醫院的也算）</p><div class="bs">${cod('用藥品項數').map(c=>chp('xp',c.code,c.text,x.poly===c.code)).join('')}</div>`,x.age?x.age+' 歲':'')}</section>`}
+let XR={k:'',a:null,e:''},xrT=0;
+const xRes=()=>{const k=U.x.qk.trim();if(k.length<2)return'';if(XR.k!==k)return'<p class="hint">找一下</p>';if(XR.e)return`<p class="fb no">${X(XR.e)}</p>`;if(!XR.a)return'<p class="hint">找一下</p>';return XR.a.length?XR.a.slice(0,6).map(q=>`<details class="qa"><summary>${X(q.q)}</summary><p class="hint">${X(q.packName||'')}${q.pub&&q.pub!=='OK'?'　還沒核定，只給藥師參考，不要照著念':''}</p>${String(q.a||'').split('\n').filter(Boolean).map(l=>`<p>${X(l)}</p>`).join('')}<button type="button" class="chip k" data-xq="${X(q.id)}">${U.x.q.some(z=>z.id===q.id)?'拿掉這一題':'記下這一題'}</button></details>`).join(''):'<p class="hint">沒有這一題，寫在下面。</p>'};
+function xFind(){clearTimeout(xrT);const k=U.x.qk.trim();const pt=()=>{const b=root&&U&&U.st==='care'&&root.querySelector('#c-xr');if(b)b.innerHTML=xRes()};if(k.length<2||XR.k===k&&XR.a)return pt();XR={k,a:null,e:''};pt();xrT=setTimeout(()=>H().api('qsearch',{q:k}).then(a=>{if(XR.k===k){XR.a=a||[];pt()}},e=>{if(XR.k===k){XR.e=e.message;pt()}}),350)}
+const ugy=()=>((H().S.boot.user||{}).learner)==='UGY',lrn=()=>ugy()||((H().S.boot.user||{}).learner)==='PGY';
+function supHtml(){if(!lrn())return'';const x=U.x,t=H().S.boot.supervisors||[];return`<section class="sec" id="c-sup"><h2>學員紀錄<em>${ugy()?'學生要填，才存得進去':'選填'}</em></h2><div class="bs">${cod('督導方式').filter(c=>!ugy()||c.code!=='IND').map(c=>chp('xu',c.code,c.text,x.sup===c.code)).join('')}</div><label class="cf"><span>督導教師</span><select id="c-xst"><option value="">請選</option>${t.map(z=>`<option value="${X(z.pid)}"${x.supT===z.pid?' selected':''}>${X(z.name)}${z.teacher?'（臨床教師）':''}</option>`).join('')}</select></label>${t.length?'':'<p class="hint">還沒有可以選的老師。請老師先登入這個平台一次，再重新整理。</p>'}</section>`}
+/* 選了一半的，完成前說清楚缺哪一格 */
+function xMiss(){const x=U.x,b=x.beh;if(b.ev==='FOUND'){if(!b.codes.length)return['beh','吃藥的方式：是哪一種'];if(b.codes.includes('M01')&&!b.stop)return['beh','吃藥的方式：為什麼停掉'];if(b.codes.includes('M11')&&b.note.trim().length<2)return['beh','吃藥的方式：是什麼情形'];if(!b.iv.length&&!x.ref.length)return['beh','吃藥的方式：您怎麼處理'];if(!b.acc)return['beh','吃藥的方式：病人接受嗎']}
+ if(x.age&&!(+x.age>=0&&+x.age<=120))return['age','年齡'];if(ugy()&&!x.sup)return['sup','督導方式'];if((ugy()||x.sup==='REV')&&!x.supT)return['sup','督導教師'];return null}
 function care(){const p=U.ps[U.i],d=D(p),e=e0(p),l=prevOf(p),r=toolOn(p)?rd(p):{rec:[],t:'',unit:''},full=U.full,cc=cmp(r,l),o=oOf(p),oth=U.ps.filter(q=>q!==p),nn=none();
  const pick=U.ps.map(q=>oOf(q)).filter(x=>x&&x[1]!=='照常'),rm=remind(),last=U.open&&U.open.common;
  return`<div data-g="${GP[p]}"><div class="c-wrap"><div class="c-top"><h1>${U.ps.map((q,i)=>i===U.i?`<span>${X(d.n)}</span>`:`<button type="button" class="lk" data-sw="${i}">${okOf(q)||urgent(q)?'✓ ':''}${X(D(q).n)}</button>`).join('')}</h1>
  ${U.ps.length<3?`<label class="lk add">加一個病<select id="c-add"><option value="">選</option>${L.order.filter(q=>live(q)&&!U.ps.includes(q)).map(q=>`<option value="${q}">${X(D(q).n)}</option>`).join('')}</select></label>`:''}<div class="seg" role="group" aria-label="填寫深度"><button type="button" data-m="0" class="${full?'':'on'}">快速</button><button type="button" data-m="1" class="${full?'on':''}">完整</button></div><button type="button" class="lk" data-do="edit">改病人或藥</button></div>
  <ol class="line"><li><b>${l?X(l.val==null?'有做過':fmt(Object.assign({},r,{den:0}),l.val)):'第一次'}</b><span>${l?'上次 '+X(l.date.slice(0,10)):'今天是起點'}</span></li><li class="now"><b>${toolOn(p)?X(fmt(r,r.val)):e.mok?OKT[e.mok]:'還沒做'}</b><span>今天　${X(cc||r.t)}</span></li><li class="nx"><b>${U.nofu?'不追蹤':'下次'}</b><span>${X(U.nofu?'病人不需要':d.fu[e.fu][0])}</span></li></ol></div>
- <div class="c-wrap cols"><div class="pre"><section class="sec"><h2>接上次<em>末四碼 ${X(U.mrn.slice(-4))}</em></h2>${openHtml()}<p class="big">${X(l?d.next:d.goal)}</p>${l&&l.ok&&l.ok!=='first'?`<p class="hint">上次${l.ok==='no'?'還不會':'要提醒才說對'}，這次先看他自己做。${l.stuck?'上次卡在：'+X(l.stuck):''}</p>`:''}${(w=>w.length?`<p class="hint">上次要留意：${X(w.join('；'))}</p>`:'')(lkWarn(p,lkPrev(p)))}</section>
+ <div class="c-wrap cols"><div class="pre"><section class="sec"><h2>接上次<em>末四碼 ${X(U.mrn.slice(-4))}</em></h2>${openHtml()}<p class="big">${X(l?d.next:d.goal)}</p>${l&&l.ok&&l.ok!=='first'?`<p class="hint">上次${l.ok==='no'?'還不會':'要提醒才說對'}，這次先看他自己做。${l.stuck?'上次卡在：'+X(l.stuck):''}</p>`:''}${(w=>w.length?`<p class="hint">上次要留意：${X(w.join('；'))}</p>`:'')(lkNote(p,lkPrev(p)))}</section>
  <section class="sec" id="c-risk"><h2>現在有沒有這些<em>${oth.length?U.ps.length+' 個病一起看，有才點':'有才點'}</em></h2><div class="op">${risk().map(x=>`<button type="button" data-oo="${x.q}:${x.i}" class="${e0(x.q).o===x.i?'on':''}">${lv(x.o[1])}<span>${X(x.o[0])}${oth.length?`<small>（${X(D(x.q).n)}）</small>`:''}</span></button>`).join('')}<button type="button" class="none${nn?' on':''}" data-do="none">都沒有，轉給病人</button></div>${pick.map(x=>`<p class="do">${X(x[2])}</p>`).join('')}</section>${cfgHtml(p)}${gapsHtml()}</div>
  <div class="stage${U.fs?' fs':''}" id="c-stage">${stage(p)}</div>
  <div class="post">${r.al&&e.o!==undefined&&toolOn(p)?`<section class="sec"><h2>要處理<em>從他剛剛點的看出來的</em></h2><p class="act">${lv(r.al[0])}<span>${X(r.al[1])}</span></p>${URG.includes(r.al[0])?'':`<div class="bs" style="margin-top:8px"><button type="button" class="chip${e.gd?' on':''}" data-do="gd">現在就處理好了</button></div>`}</section>`:''}
  ${rm.length?`<section class="sec"><h2>一定要說</h2>${rm.map(x=>`<p class="do">${X(x)}</p>`).join('')}</section>`:''}
  ${full?lkHtml(p)+`
- <section class="sec"><h2>每個病都問一次就好<em>${U.ps.length>1?U.ps.length+' 個病共用這 6 題':'換一個病來也接得上'}</em></h2><ul class="fold">${CM.map(r=>{const k=r[0],l=last&&last.a[k],o=[...(same(r,l)?[[2,'和上次一樣']]:[]),[0,r[3]],[1,r[4]]];return`<li class="qrow"><p><b>${r[1]}</b>　${r[2]}${l?`<small>上次：${X(l)}</small>`:''}</p><div class="bs">${o.map(([j,t])=>`<button type="button" class="chip${U.cm[k]===j?' on':''}" data-cm="${k}" data-j="${j}">${t}</button>`).join('')}</div>${U.cm[k]===1?`<input data-cmt="${k}" maxlength="40" value="${X(U.cmt[k]||'')}" placeholder="${{list:'哪一顆不一樣',otc:'吃什麼',miss:'哪一顆、幾天',er:'哪一天、為什麼',care:'他想問什麼',alg:'哪一種藥、什麼反應'}[k]}（選填）" aria-label="${r[1]}">`:''}</li>`}).join('')}</ul></section>`:''}
+ <section class="sec"><h2>每位病人都問一次<em>${U.ps.length>1?U.ps.length+' 個病共用，不用重問':'換一個病來也接得上'}</em></h2><ul class="fold">${cmRows().map(r=>{const k=r[0],l=last&&last.a[k],o=[...(same(r,l)?[[2,'和上次一樣']]:[]),[0,r[3]],[1,r[4]]];return`<li class="qrow"><p>${cmQ(r)}<small>${r[6]}${l?`　上次：${X(l)}`:''}</small></p><div class="bs">${o.map(([j,t])=>`<button type="button" class="chip${j===1?' w':''}${U.cm[k]===j?' on':''}" data-cm="${k}" data-j="${j}">${t}</button>`).join('')}</div>${U.cm[k]===1?`${acts([r[7]])}<input data-cmt="${k}" maxlength="40" value="${X(U.cmt[k]||'')}" placeholder="${{list:'哪一顆不一樣',otc:'吃什麼',miss:'哪一顆、幾天',er:'哪一天、為什麼',care:'他想問什麼',alg:'哪一種藥、什麼反應'}[k]}（選填）" aria-label="${r[1]}">`:''}</li>`}).join('')}</ul></section>`+xHtml():''}${supHtml()}
  <section class="sec"><h2>一句話<em>照著唸</em></h2><p class="say"><small>${X(d.n)}</small>${X(e.alt?d.alt[e.alt-1][1]:d.say)}</p>${oth.map(q=>`<p class="say"><small>${X(D(q).n)}</small>${X(D(q).say)}</p>`).join('')}${d.alt.map((a,i)=>`<button type="button" class="chip alt" data-alt="${e.alt===i+1?0:i+1}">${e.alt===i+1?'換回原本那句':'改用另一句：'+X(a[0])}</button>`).join('')}
  ${full?`<details open><summary>這樣才算說對</summary><ul class="pl">${d.pas.map(x=>`<li>${X(x)}</li>`).join('')}</ul></details>`:''}<details><summary>小提醒（${d.tip.length}）</summary><ul class="pl">${d.tip.map(x=>`<li>${X(x)}</li>`).join('')}</ul></details></section>
- ${full&&l?`<section class="sec"><h2>有沒有反而變糟<em>回來的人才問</em></h2><ul class="fold"><li class="qrow"><p>${X(d.balq)}</p><div class="bs">${['沒有','有'].map((x,j)=>`<button type="button" class="chip${j?' w':''}${e.x.b0===j?' on':''}" data-x="b0" data-j="${j}">${x}</button>`).join('')}</div>${e.x.b0===1?`<input data-balt="${p}" maxlength="40" value="${X(e.balt||'')}" placeholder="是哪一件（選填）" aria-label="是哪一件">`:''}</li></ul></section>`:''}
+ ${full&&l?`<section class="sec"><h2>回家後有沒有出事<em>看教的東西有沒有帶來別的問題</em></h2><ul class="fold"><li class="qrow"><p>${X(d.balq)}<small>（問病人，可以點好幾個）</small></p><div class="bs">${d.balo.map((t,j)=>`<button type="button" class="chip w${e.be.includes(t)?' on':''}" data-be="${j}" aria-pressed="${e.be.includes(t)}">${X(t)}</button>`).join('')}<button type="button" class="chip${e.bn?' on':''}" data-be="n" aria-pressed="${!!e.bn}">都沒有</button></div>${e.be.length?acts(['先處理這件事，今天告訴開藥的醫師或團隊。']):''}</li></ul></section>`:''}
  <section class="sec"><h2>帶回家<em>自動排好，要改再點</em></h2><div class="slip"><dl><dt>回家做</dt><dd>${X(d.home)}</dd><dt>下次</dt><dd>${X(U.nofu?'不另外約':d.fu[e.fu][0])}</dd><dt>下次先問</dt><dd>${X(d.next)}</dd></dl></div>
  ${full?`<div class="bs" style="margin-top:8px">${d.fu.map((x,i)=>`<button type="button" class="chip alt${!U.nofu&&e.fu===i?' on':''}" data-fu="${i}">${X(x[0])}</button>`).join('')}<button type="button" class="chip alt${U.nofu?' on':''}" data-do="nofu">這次不追蹤</button></div><label class="cf"><span>給下一位藥師的一句話（選填）</span><input id="c-note" maxlength="60" value="${X(U.note)}" placeholder="不寫姓名、電話"></label>`:''}
  <details><summary>根據什麼（${d.refs.length} 份）</summary><p class="hint">教具：${X(d.sup)}</p>${d.refs.map(x=>`<div class="ref">${x.map(y=>/^https:\/\//.test(y)?`<a href="${X(y)}" target="_blank" rel="noopener noreferrer">原文</a>`:X(y)).filter(Boolean).join('｜')}</div>`).join('')}${d.gap?`<p class="hint">還在等：${X(d.gap)}</p>`:''}</details></section>
- <section class="sec"><h2>誰在操作</h2><div class="bs">${Object.entries(OPS).map(([k,v])=>`<button type="button" class="chip${U.op===k?' on':''}" data-op="${k}">${v}</button>`).join('')}</div>${U.op==='PICK'?'<p class="hint">代領的人答對，不代表吃藥的人會。下次先問本人。</p>':''}</section></div></div>
+ <section class="sec"><h2>今天教的是誰</h2><div class="bs">${Object.entries(OPS).map(([k,v])=>`<button type="button" class="chip${U.op===k?' on':''}" data-op="${k}">${v}</button>`).join('')}</div>${U.op==='PICK'?'<p class="hint">代領的人答對，不代表吃藥的人會。下次先問本人。</p>':''}</section></div></div>
  <div class="bar"><div class="c-wrap"><p id="c-sum">${sum(p,r)}</p>${okOf(p)&&U.i<U.ps.length-1?`<button type="button" class="go alt" data-sw="${U.i+1}">接著：${X(D(U.ps[U.i+1]).n)}</button>`:''}<button type="button" class="go" data-do="save" ${asked()?'':'disabled'}>完成</button></div></div></div>`}
 function sum(p,r){const a=[];if(U.err)a.push(`<b class="no">${X(U.err)}</b>`);if(!asked())a.push('<b>還差：先看危險</b>');else if(urgent(p))a.push('<b>先處理危險，教具留到下次</b>');else if(!okOf(p))a.push('<b>還差：聽懂了嗎</b>');if(okOf(p))a.push('聽懂：'+OKT[okOf(p)]);if(toolOn(p)&&r.val!==undefined)a.push(X(r.t+' '+fmt(r,r.val)));(r.rec||[]).slice(0,2).forEach(x=>x[1]&&a.push(X(x[0]+'：'+x[1])));return a.join('；')}
 function sosHtml(){const o=U.sos;return`<div class="sos${o.l==='119'?'':' o'}" role="alertdialog" aria-modal="true" aria-label="先處理危險"><div><b>${o.l}</b><p>${X(o.t)}</p><p class="w5">${X(o.d)}</p><div class="bs">${(o.l==='119'?['已打 119','已請院內急救']:['已送急診','已通知醫師']).map(x=>`<button type="button" class="go" data-sos="${x}">${x}</button>`).join('')}<button type="button" class="go" data-sos="">點錯了</button></div></div></div>`}
@@ -596,15 +626,18 @@ function sosHtml(){const o=U.sos;return`<div class="sos${o.l==='119'?'':' o'}" r
 function askHtml(){const a=U.ask;return`<div class="ask" role="dialog" aria-modal="true" aria-label="聽懂了嗎"><div><h2>${a==='ok'?'聽懂了嗎？':'這次為什麼沒教？'}</h2>${a==='ok'?`<p>${X(U.ps.filter(q=>!okOf(q)&&!urgent(q)).map(q=>D(q).n).join('、'))}：請他用自己的話說一次。</p><div class="bs">${Object.keys(OKT).map(k=>`<button type="button" class="b" data-ak="${k}">${OKT[k]}</button>`).join('')}<button type="button" class="b" data-ak="why">這次沒教</button></div>`:`<div class="bs">${WHY.map(w=>`<button type="button" class="b" data-aw="${w}">${w}</button>`).join('')}</div>`}<button type="button" class="lk" data-do="askx">回去再做</button></div></div>`}
 
 /* ---------- 完成：先收下，背景存 ---------- */
+function xPay(){const x=U.x,o={sup:lrn()?x.sup:'',supT:lrn()?x.supT:'',med:U.cm.list!==undefined&&U.cm.otc!==undefined};if(!U.full)return o;const b=x.beh,dv={};devs().forEach(d=>{const r=x.dev[d.c];if(r&&Object.keys(r).length)dv[d.c]=r});
+ return Object.assign(o,{beh:b.ev?{ev:b.ev,codes:b.ev==='FOUND'?b.codes:[],stop:b.stop,note:b.codes.includes('M11')?b.note.trim():'',iv:b.iv,acc:b.acc}:null,ref:x.ref,dev:Object.entries(dv).map(([drug,results])=>({drug,results})),q:x.q.map(q=>q.id),qt:x.qt.trim(),age:x.age,poly:x.poly})}
 function payload(){return{key:U.key,mrn:U.mrn.toUpperCase(),source:U.src,ward:U.ward.trim(),drugs:U.drugs,op:U.op,sec:Math.max(1,Math.round((Date.now()-U.t0)/1000)),taps:[U.ph,U.pt],full:U.full,nofu:U.nofu,note:U.note.trim(),closed:U.closed,
- age:U.open&&U.open.last&&U.open.last[0]&&/^\d+$/.test(U.open.last[0].age||'')?'':'',
- cm:(()=>{const o={};Object.keys(U.cm).forEach(k=>{const l=U.open&&U.open.common&&U.open.common.a[k];const r=CM.find(x=>x[0]===k);o[k]=U.cm[k]===1?(U.cmt[k]||r[4]):U.cm[k]===2?l||r[3]:r[3]});if(U.open&&U.open.common)CM.forEach(r=>{const k=r[0];if(r[5]&&o[k]===undefined&&U.open.common.a[k])o[k]=U.open.common.a[k]});return o})(),
- items:U.ps.map(q=>{const e=e0(q),on=toolOn(q),r=on?rd(q):{},dn=on&&!!r.done&&!!(r.ok||r.val!==undefined);const c=cp(e.c);delete c._t;const s=cp(e.s);delete s._c;return{p:q,o:e.o,fu:e.fu,act:e.act||'',at:e.at||'',s:dn?s:null,c:Object.keys(c).length?c:null,gd:!!e.gd,bal:e.x.b0,balt:e.balt||'',lk:U.full&&Object.keys(e.lk).length?e.lk:null,
+ solved:U.solved,x:xPay(),
+ cm:(()=>{const o={};Object.keys(U.cm).forEach(k=>{const l=U.open&&U.open.common&&U.open.common.a[k];const r=CM.find(x=>x[0]===k);if(k==='care'&&U.ps.includes('MED'))return;o[k]=U.cm[k]===1?(U.cmt[k]||r[4]):U.cm[k]===2?l||r[3]:r[3]});if(U.open&&U.open.common)CM.forEach(r=>{const k=r[0];if(r[5]&&o[k]===undefined&&U.open.common.a[k])o[k]=U.open.common.a[k]});return o})(),
+ items:U.ps.map(q=>{const e=e0(q),on=toolOn(q),r=on?rd(q):{},dn=on&&!!r.done&&!!(r.ok||r.val!==undefined);const c=cp(e.c);delete c._t;const s=cp(e.s);delete s._c;return{p:q,o:e.o,fu:e.fu,act:e.act||'',at:e.at||'',s:dn?s:null,c:Object.keys(c).length?c:null,gd:!!e.gd,bal:e.be.length?1:e.bn?0:undefined,balt:e.be.join('、'),lk:U.full&&Object.keys(e.lk).length?e.lk:null,
   r:{done:dn,ok:okOf(q),val:dn&&r.val!==undefined?r.val:null,unit:r.unit||'',t:r.t||'',why:okOf(q)?'':urgent(q)?'不適用':e.why||'',stuck:r.stuck||'',al:r.al||null,same:r.same==null?undefined:String(r.same),bad:r.bad?1:undefined,goal:r.goal,den:r.den,rec:(r.rec||[]).filter(x=>x[1]).map(x=>[x[0],cl(x[1],80)])}}})}}
-function save(){const miss=U.ps.filter(q=>!okOf(q)&&!urgent(q)&&!e0(q).why);if(!asked())return;if(miss.length){U.ask='ok';return draw()}
+function save(){const miss=U.ps.filter(q=>!okOf(q)&&!urgent(q)&&!e0(q).why);if(!asked())return;const xm=U.full||lrn()?xMiss():null;if(xm&&(U.full||xm[0]==='sup')){U.err='還差：'+xm[1];U.xo[xm[0]]=1;draw();const n=root.querySelector(xm[0]==='sup'?'#c-sup':'#c-x');if(n)n.scrollIntoView();return}LSUP={sup:U.x.sup,supT:U.x.supT};if(miss.length){U.ask='ok';return draw()}
  const pl=payload(),snap=U;LAST={it:null,rows:doneRows(),slip:slipHtml(),later:U.ps.filter(q=>!okOf(q)&&!urgent(q)).map(q=>D(q).n+'的'+D(q).tool),ph:U.ph,pt:U.pt,sec:pl.sec,g:GP[U.ps[0]],ok:0};
  H().lastSource(U.src);U=fresh({st:'done',src:snap.src,ward:/^(IPD|DC)$/.test(snap.src)?'':snap.ward});LAST.it=H().obCare(pl,snap);draw();scrollTo(0,0)}
-function doneRows(){return U.ps.map(q=>{const e=e0(q),r=toolOn(q)?rd(q):{rec:[]},o=oOf(q),dn=toolOn(q)&&r.done;return`<table class="tb"><caption>${X(D(q).n)}</caption>${[['先看危險',`${o[1]}：${X(o[0])}${e.act?'，'+X(e.act):''}`],['聽懂了嗎',okOf(q)?OKT[okOf(q)]:'這次沒教'],...(dn&&r.val!==undefined?[[X(r.t),X(fmt(r,r.val))+(cmp(r,prevOf(q))?'（'+cmp(r,prevOf(q))+'）':'')]]:[]),...(dn?r.rec.filter(x=>x[1]).map(x=>[X(x[0]),X(x[1])]):[]),...(r.al?[['要處理',`${lv(r.al[0])} ${X(r.al[1])}`]]:[]),...(U.full&&lkWarn(q,e.lk).length?[['要留意',X(lkWarn(q,e.lk).join('；'))]]:[]),['下次先問',X(D(q).next)],['下次時間',X(U.nofu?'不追蹤':D(q).fu[e.fu][0])]].map(x=>`<tr><th scope="row">${x[0]}</th><td>${x[1]}</td></tr>`).join('')}</table>`}).join('')}
+function xRow(){const x=U.x,b=x.beh,a=[];if(!U.full)return'';if(b.ev==='FOUND')a.push(['吃藥的方式',b.codes.map(c=>(cod('不當用藥行為').find(z=>z.code===c)||{}).text).join('、')]);if(x.ref.length)a.push(['轉給',x.ref.map(c=>(cod('職類').find(z=>z.code===c)||{}).text).join('、')]);const q=x.q.map(z=>z.q).concat(x.qt.trim()||[]);if(q.length)a.push(['病人還問',q.join('；')]);return a.length?`<table class="tb"><caption>還有發現</caption>${a.map(z=>`<tr><th scope="row">${z[0]}</th><td>${X(z[1])}</td></tr>`).join('')}</table>`:''}
+function doneRows(){return U.ps.map(q=>{const e=e0(q),r=toolOn(q)?rd(q):{rec:[]},o=oOf(q),dn=toolOn(q)&&r.done;return`<table class="tb"><caption>${X(D(q).n)}</caption>${[['先看危險',`${o[1]}：${X(o[0])}${e.act?'，'+X(e.act):''}`],['聽懂了嗎',okOf(q)?OKT[okOf(q)]:'這次沒教'],...(dn&&r.val!==undefined?[[X(r.t),X(fmt(r,r.val))+(cmp(r,prevOf(q))?'（'+cmp(r,prevOf(q))+'）':'')]]:[]),...(dn?r.rec.filter(x=>x[1]).map(x=>[X(x[0]),X(x[1])]):[]),...(r.al?[['要處理',`${lv(r.al[0])} ${X(r.al[1])}`]]:[]),...(U.full&&lkWarn(q,e.lk).length?[['要留意',X(lkWarn(q,e.lk).join('；'))]]:[]),['下次先問',X(D(q).next)],['下次時間',X(U.nofu?'不追蹤':D(q).fu[e.fu][0])]].map(x=>`<tr><th scope="row">${x[0]}</th><td>${x[1]}</td></tr>`).join('')}</table>`}).join('')+xRow()}
 /* 帶回單：不印姓名、病歷號、末四碼，也不印資料庫名稱 */
 function slipHtml(){const b=H().S.boot.care||{},t=H().today(),tel=b.tel||'藥袋上的藥局電話',aft=b.after||'不能等就去急診，危急打 119';
  return`<div class="c-print"><h1>帶回家的單子</h1><p class="d">${md(t)}印</p>${U.ps.map(q=>{const e=e0(q),d=D(q),x=(T[q].slip&&!off(q)&&!e.man&&!(T[q].need&&T[q].need(cfg(q)))?T[q].slip(e.s,cfg(q)):[]);return`<section><h2>${X(d.n)}</h2><p class="s">${X(e.alt?d.alt[e.alt-1][1]:d.say)}</p>${x.map(y=>`<p class="i">${X(y)}</p>`).join('')}<p><b>回家做</b>　${X(d.home)}</p><p><b>下次</b>　${X(U.nofu?'下次領藥或回診時':md(da(t,d.fu[e.fu][1]))+'前後，'+(d.fu[e.fu][2]==='TEL'?'藥師會再聯絡您':'回診或領藥時再看一次'))}</p></section>`}).join('')}${remind().filter(x=>/生病/.test(x)).map(x=>`<p class="i">${X(x)}</p>`).join('')}<p class="f"><b>要問用藥</b>　${X(tel)}<br><b>晚上和假日</b>　${X(aft)}</p></div>`}
@@ -621,7 +654,7 @@ function score(){const s=SC&&SC.d,I=s?[['下次還會',per(...s.again),'第一�
  <section class="sec" style="margin-top:20px"><h2>這個月要抽查 ${s.auditNeed} 筆<em>電腦抽的，不能挑；自己的不出現</em></h2>${s.auditList.length?`<ul class="fold">${s.auditList.map(a=>`<li><span>${X(a.at)}　${X(D(a.p).n)}　記的是「${OKT[a.ok]||'沒教'}」${a.val===null?'':'，數字 '+a.val}<small>　${X(a.rec)}</small></span><span class="two"><button type="button" data-au="${X(a.id)}" data-r="SAME">再問一次，相同</button><button type="button" data-au="${X(a.id)}" data-r="DIFF">不同</button></span></li>`).join('')}</ul>`:'<p class="hint">目前沒有要您抽查的。</p>'}</section><p class="hint">這些數字只和自己比，不能說是衛教造成的。</p>`}</div>`}
 
 /* ---------- 畫 ---------- */
-function draw(fc){if(!root||!U)return;const a=document.activeElement,ad=a&&a.dataset||{};let key=fc||(ad.a?`[data-a="${ad.a}"][data-v="${ad.v}"]`:a&&a.id&&/^c-/.test(a.id)?'#'+a.id:ad.ci?`[data-ci="${ad.ci}"]`:ad.cmt?`[data-cmt="${ad.cmt}"]`:ad.balt?`[data-balt="${ad.balt}"]`:null);const ss=a&&a.selectionStart;const st=root.querySelector('.stage.fs'),sy=st?st.scrollTop:0;
+function draw(fc){if(!root||!U)return;const a=document.activeElement,ad=a&&a.dataset||{};let key=fc||(ad.a?`[data-a="${ad.a}"][data-v="${ad.v}"]`:a&&a.id&&/^c-/.test(a.id)?'#'+a.id:ad.ci?`[data-ci="${ad.ci}"]`:ad.cmt?`[data-cmt="${ad.cmt}"]`:null);const ss=a&&a.selectionStart;const st=root.querySelector('.stage.fs'),sy=st?st.scrollTop:0;
  root.innerHTML=(U.st==='start'?start():U.st==='care'?care():U.st==='done'?done():score())+(U.sos?sosHtml():'')+(U.ask?askHtml():'');
  document.body.classList.toggle('c-lock',!!(U.fs||U.sos||U.ask));const s2=root.querySelector('.stage.fs');if(s2)s2.scrollTop=sy;
  if(U.sos){root.querySelector('.sos .go').focus();return}if(U.ask){root.querySelector('.ask .b').focus();return}
@@ -637,7 +670,8 @@ function click(ev){const n=ev.target.closest('[data-a],button');if(!n||!root.con
  if(d.per!==undefined){loadScore(+d.per);return draw()}
  if(d.au){n.disabled=true;H().api('care.audit',{id:d.au,r:d.r}).then(()=>{H().toast('抽查記好了');loadScore(SC.q)},e=>{n.disabled=false;H().toast(e.message,'err')});return}
  if(d.do==='print'){printSlip();return}
- if(d.do==='old'){const o={};if(U.mrn)o.mrn=U.mrn;if(U.ps[0])o.pack=U.ps[0];if(U.drugs.length)o.drugs=U.drugs.slice();o.entry='面向';const go=()=>{U=null;H().old('QUICK',o)};return go()}
+ if(d.do==='dopen'){return H().openDraft()}
+ if(d.do==='ddrop'){return H().ask('舊畫面那一筆沒送出的紀錄會清掉，不能救回來。','清掉').then(y=>{if(y){H().dropDraft();draw()}})}
  if(d.do==='undo'){const e=e0(U.ps[U.i]);if(dirty(e.s))e.tn=1;if(e.h.length)e.s=e.h.pop();return draw()}
  if(d.do==='reset'){const p=U.ps[U.i],e=e0(p);if(dirty(e.s))e.tn=1;e.s=T[p].init(ps(p),e.c);e.h=[];e.sosd=0;return draw()}
  if(d.do==='back'){U.fs=false;draw();const s=root.querySelector('.post');if(s&&innerWidth<900)s.scrollIntoView();return}
@@ -650,6 +684,7 @@ function click(ev){const n=ev.target.closest('[data-a],button');if(!n||!root.con
  if(d.do==='go'){if(!canGo())return;U.st='care';U.i=0;if(!U.t0)U.t0=Date.now();if(!U.open&&!U.oe)openPt();draw();return scrollTo(0,0)}
  if(d.do==='edit'){U.st='start';draw();return scrollTo(0,0)}
  if(d.close){U.closed=U.closed.includes(d.close)?U.closed.filter(x=>x!==d.close):U.closed.concat(d.close);return draw()}
+ if(d.solve){U.solved=U.solved.includes(d.solve)?U.solved.filter(x=>x!==d.solve):U.solved.concat(d.solve);return draw()}
  if(d.sos!==undefined){const o=U.sos;U.sos=null;if(!d.sos){if(o.q)e0(o.q).o=undefined;else if(o.tool){const e=e0(o.tool);if(e.h.length)e.s=e.h.pop();e.sosd=0}}else{const e=e0(o.q||o.tool);e.act=d.sos;e.at=new Date(Date.now()+288e5).toISOString().slice(0,19);U.fs=false}return draw()}
  if(d.ak){if(d.ak==='why')U.ask='why';else{U.ps.filter(q=>!okOf(q)&&!urgent(q)).forEach(q=>e0(q).mok=d.ak);U.ask=null;return save()}return draw()}
  if(d.aw){U.ps.filter(q=>!okOf(q)&&!urgent(q)).forEach(q=>e0(q).why=d.aw);U.ask=null;return save()}
@@ -664,19 +699,25 @@ function click(ev){const n=ev.target.closest('[data-a],button');if(!n||!root.con
  if(d.sw!==undefined){U.i=+d.sw;U.fs=false;draw();return scrollTo(0,0)}
  if(d.lk!==undefined){const q=D(U.ps[U.i]).lk[+d.lk],k=q[0],t=cl0(q[4][+d.j]),a=e.lk[k]||[];if(q[3]){const none=/^(都沒有|還不清楚)/.test(t);e.lk[k]=a.includes(t)?a.filter(x=>x!==t):none?[t]:[...a.filter(x=>!/^(都沒有|還不清楚)/.test(x)),t]}else e.lk[k]=a[0]===t?[]:[t];if(!e.lk[k].length)delete e.lk[k];return draw(`[data-lk="${d.lk}"][data-j="${d.j}"]`)}
  if(d.do==='lksame'){const a=lkPrev(U.ps[U.i]);Object.keys(a).forEach(k=>{if(!e.lk[k])e.lk[k]=a[k].slice()});return draw()}
- if(d.x){e.x[d.x]=e.x[d.x]===+d.j?undefined:+d.j;return draw(`[data-x="${d.x}"][data-j="${d.j}"]`)}
+ if(d.be!==undefined){if(d.be==='n'){e.bn=e.bn?0:1;e.be=[]}else{const t=D(p).balo[+d.be];e.bn=0;e.be=e.be.includes(t)?e.be.filter(x=>x!==t):e.be.concat(t)}return draw(`[data-be="${d.be}"]`)}
+ {const x=U.x,b=x.beh,tg=(a,v)=>a.includes(v)?a.filter(z=>z!==v):a.concat(v),k=['xe','xb','xs','xi','xa','xr','xd','xq','xp','xu'].find(z=>d[z]!==undefined);if(k){const v=d[k];
+  if(k==='xe')b.ev=b.ev===v?'':v;else if(k==='xb')b.codes=tg(b.codes,v);else if(k==='xs')b.stop=v;else if(k==='xi')b.iv=tg(b.iv,v);else if(k==='xa')b.acc=v;else if(k==='xr')x.ref=tg(x.ref,v);else if(k==='xp')x.poly=x.poly===v?'':v;else if(k==='xu')x.sup=v;
+  else if(k==='xd'){const[c,id]=v.split('|'),r=x.dev[c]=x.dev[c]||{};if(r[id]===d.v)delete r[id];else r[id]=d.v}
+  else{const had=x.q.some(z=>z.id===v),q=!had&&(XR.a||[]).find(z=>z.id===v);if(had)x.q=x.q.filter(z=>z.id!==v);else if(x.q.length>=5)H().toast('一次最多記 5 題','err');else if(q)x.q=x.q.concat({id:q.id,q:q.q})}
+  return draw(k==='xd'?`[data-xd="${v}"][data-v="${d.v}"]`:`[data-${k}="${v}"]`)}}
  if(d.cm){U.cm[d.cm]=U.cm[d.cm]===+d.j?undefined:+d.j;if(U.cm[d.cm]===undefined)delete U.cm[d.cm];return draw(`[data-cm="${d.cm}"][data-j="${d.j}"]`)}
  if(d.alt!==undefined){e.alt=+d.alt;return draw()}if(d.fu!==undefined){U.nofu=false;e.fu=+d.fu;return draw(`[data-fu="${d.fu}"]`)}
  if(d.do==='nofu'){U.nofu=!U.nofu;return draw()}if(d.op){U.op=d.op;return draw(`[data-op="${d.op}"]`)}
  if(d.do==='save')return save()}
 function input(ev){const n=ev.target;if(!U)return;
- if(n.id==='c-mrn'){const v=n.value.replace(/\s+/g,'').toUpperCase();if(v!==U.mrn){U.mrn=v;U.open=null;U.oe='';U.closed=[];paintOpen();clearTimeout(opT);if(H().MRN_RE.test(v))opT=setTimeout(openPt,700)}const g=root.querySelector('#c-go');if(g)g.disabled=!canGo();return}
+ if(n.id==='c-mrn'){const v=n.value.replace(/\s+/g,'').toUpperCase();if(v!==U.mrn){U.mrn=v;U.open=null;U.oe='';U.closed=[];U.solved=[];paintOpen();clearTimeout(opT);if(H().MRN_RE.test(v))opT=setTimeout(openPt,700)}const g=root.querySelector('#c-go');if(g)g.disabled=!canGo();return}
  if(n.id==='c-ward'){U.ward=n.value;return}if(n.id==='c-note'){U.note=n.value;return}if(n.id==='c-kw'){U.kw=n.value;return draw()}
  if(n.id==='c-dq'){U.dq=n.value;const b=root.querySelector('#c-dr');if(b)b.innerHTML=drugRes();return}
- if(n.dataset.balt){e0(n.dataset.balt).balt=n.value;return}if(n.dataset.cmt){U.cmt[n.dataset.cmt]=n.value;return}
+ if(n.id==='c-xn'){U.x.beh.note=n.value;return}if(n.id==='c-xt'){U.x.qt=n.value;return}if(n.id==='c-xg'){U.x.age=n.value.replace(/\D/g,'');return}if(n.id==='c-xk'){U.x.qk=n.value;return xFind()}
+ if(n.dataset.cmt){U.cmt[n.dataset.cmt]=n.value;return}
  if(n.dataset.r){const p=U.ps[U.i],e=e0(p),t=T[p],c=cfg(p);if(!n._h){e.h.push(cp(e.s));n._h=1;U.pt++}if(p==='CAD')e.s._n=+n.value;else t.act(e.s,n.dataset.r,+n.value,ps(p),c);
   const w=document.createElement('div');w.innerHTML=split(t.view(e.s,ps(p),c));const o=root.querySelector('#c-tool svg');if(o)o.replaceWith(w.querySelector('svg'));const a=[...root.querySelectorAll('#c-tool .rg b')],b=[...w.querySelectorAll('.rg b')];a.forEach((x,i)=>{if(b[i])x.textContent=b[i].textContent});const m1=root.querySelector('#c-tool .b.m'),m2=w.querySelector('.b.m');if(m1&&m2){m1.textContent=m2.textContent;m1.dataset.v=m2.dataset.v}}}
-function change(ev){const n=ev.target;if(!U)return;if(n.id==='c-add'&&n.value){U.ph++;addPack(n.value);U.ps.forEach(q=>e0(q).o=undefined);return draw()}
+function change(ev){const n=ev.target;if(!U)return;if(n.id==='c-xst'){U.x.supT=n.value;return}if(n.id==='c-add'&&n.value){U.ph++;addPack(n.value);U.ps.forEach(q=>e0(q).o=undefined);return draw()}
  if(n.id==='c-mrn'){clearTimeout(opT);if(H().MRN_RE.test(U.mrn)&&!U.open&&U.oe!=='…')openPt();return}
  if(n.dataset.ci){cfgSet(n.dataset.ci,n.value.trim());draw()}}
 function key(ev){if(!U)return;if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches&&ev.target.matches('g[data-a]')){ev.preventDefault();return pact(ev.target.dataset.a,isNaN(+ev.target.dataset.v)?ev.target.dataset.v:+ev.target.dataset.v)}
@@ -686,13 +727,13 @@ function lib(){if(L)return Promise.resolve();if(libP)return libP;const rev=(H().
  libP=H().api('care.lib',{}).then(d=>{L=d.lib;libP=null;try{localStorage.setItem('hcp_care',JSON.stringify(d))}catch(e){/* 存不下就每次拿 */}},e=>{libP=null;throw e});return libP}
 let PRE=null;
 function view(v){root=document.createElement('div');root.className='care';v.appendChild(root);root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',change);root.addEventListener('keydown',key);
- root.addEventListener('toggle',ev=>{if(ev.target.hasAttribute&&ev.target.hasAttribute('data-co')&&U&&U.ps.length)e0(U.ps[U.i]).co=ev.target.open?1:0},true);
+ root.addEventListener('toggle',ev=>{const t=ev.target;if(!t.dataset||!U||!U.ps.length)return;if(t.dataset.xo)U.xo[t.dataset.xo]=t.open?1:0;else if(t.hasAttribute('data-co'))e0(U.ps[U.i]).co=t.open?1:0},true);
  root.innerHTML='<div class="c-wrap"><p class="hint">讀取中</p></div>';const me=root;
- lib().then(()=>{if(root!==me)return;if(PRE||!U){if(!(U&&U.st==='care'&&busy())||PRE&&PRE.__f){const o=PRE||{};U=fresh({full:!!o.full,mrn:String(o.mrn||'').toUpperCase(),drugs:(o.drugs||[]).slice()});if(o.pack&&live(o.pack))addPack(o.pack);if(U.mrn)openPt()}PRE=null}draw();const m=root.querySelector('#c-mrn');if(m&&!U.mrn)m.focus()},e=>{if(root===me)root.innerHTML=`<div class="c-wrap"><p class="fb no">${X(e.message)}</p><button type="button" class="go" id="c-re">再試一次</button> <button type="button" class="lk" id="c-old">原本的畫面</button></div>`;const b=me.querySelector('#c-re');if(b)b.onclick=()=>{me.remove();view(v)};const o=me.querySelector('#c-old');if(o)o.onclick=()=>H().old('QUICK')})}
+ lib().then(()=>{if(root!==me)return;if(PRE||!U){if(!(U&&U.st==='care'&&busy())||PRE&&PRE.__f){const o=PRE||{};U=fresh({full:!!o.full,mrn:String(o.mrn||'').toUpperCase(),drugs:(o.drugs||[]).slice(),...(o.src?{src:o.src,op:o.src==='TEL'?'PHA':'SELF'}:{})});if(o.pack&&live(o.pack))addPack(o.pack);if(o.topic&&live('MED')){addPack('MED');e0('MED').man=true;U.full=true;U.x.qk=o.topic;U.xo.q=1;xFind()}if(U.mrn)openPt()}PRE=null}draw();const m=root.querySelector('#c-mrn');if(m&&!U.mrn)m.focus()},e=>{if(root===me)root.innerHTML=`<div class="c-wrap"><p class="fb no">${X(e.message)}</p><button type="button" class="go" id="c-re">再試一次</button> <button type="button" class="lk" id="c-old">先用舊畫面記</button></div>`;const b=me.querySelector('#c-re');if(b)b.onclick=()=>{me.remove();view(v)};const o=me.querySelector('#c-old');if(o)o.onclick=()=>H().old('QUICK')})}
 const busy=()=>!!(U&&(U.st==='start'||U.st==='care')&&(U.mrn||U.ps.length)||U&&U.keep&&(U.keep.mrn||U.keep.ps&&U.keep.ps.length));
 window.addEventListener('hashchange',()=>{if(location.hash!=='#care')document.body.classList.remove('c-lock')});
 window.HCP_CARE={view,busy,has:p=>!!T[p]&&H().packLive(p),
- start(o){if(busy()&&U.st==='care'&&(o.mrn||o.pack||o.drugs)){H().ask('目前這位還沒按完成，要放棄嗎？','放棄，換新的').then(y=>{if(y){U=null;PRE=o;if(root&&document.contains(root)){const v=root.parentNode;root.remove();view(v)}}});return}if(!busy()||o.mrn||o.pack||o.drugs)PRE=o;else if(o.full!==undefined)U.full=o.full},
+ start(o){if(busy()&&U.st==='care'&&(o.mrn||o.pack||o.drugs||o.topic)){H().ask('目前這位還沒按完成，要放棄嗎？','放棄，換新的').then(y=>{if(y){U=null;PRE=o;if(root&&document.contains(root)&&H().currentView()==='care'){const v=root.parentNode;root.remove();view(v)}}});return}if(!busy()||o.mrn||o.pack||o.drugs||o.topic)PRE=o;else if(o.full!==undefined)U.full=o.full;/* 已經在這一頁時，網址不變也要重畫 */if(PRE&&root&&document.contains(root)&&H().currentView()==='care'){const v=root.parentNode;root.remove();view(v)}},
  saved(it,res){if(LAST&&LAST.it===it){LAST.ok=1;LAST.id=res.recordId;const s=root&&root.querySelector('#c-st');if(s){s.className='st g';s.textContent=stTxt()[1]}}else H().toast('末四碼 '+it.tail+' 已存好');if(res.warn)H().toast(res.warn,'err')},
  failed(it){if(LAST&&LAST.it===it){const s=root&&root.querySelector('#c-st'),t=stTxt();if(s){s.className='st '+t[0];s.textContent=t[1]}}},
  reopen(it){U=it.snap;U.st='care';U.err=it.err;U.ask=null;U.fs=false;U.sos=null},
