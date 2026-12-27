@@ -201,3 +201,4 @@ body.c-lock { overflow: hidden; } .care .bar { z-index: 30; } .care .no { color:
 .c-print.pl table { table-layout: fixed; } .c-print.pl th:nth-child(1) { width: 30%; } .c-print.pl th:nth-child(2) { width: 20%; } .c-print.pl th:nth-child(3) { width: 27%; }
 .care .st5 { margin: 12px 0 6px; font-weight: 700; } .care .st5 small { font-weight: 500; color: var(--mut); } .care .hr + .big, .care .hand + .big { margin-top: 14px; } .care .bs + .hint, .care .bs + .nxt { margin-top: 8px; } .care .sg { margin-top: 10px; } .care .nxt + .bs { margin-top: 8px; }
 @media (min-width: 901px) { .care .cols.f .stage { position: static; } }
+.care .cols.f .sec, .care .cols.f .stage { scroll-margin-top: 24px; } .care .fold li.qrow p.st5 { margin-top: 12px; }
