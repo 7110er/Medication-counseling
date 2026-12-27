@@ -104,7 +104,7 @@
 .care details {border-top:1px solid var(--line);padding-block:4px}
 .care summary {min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--navy)}
 .care summary::before {content:"＋";width:1.4em}
-.care details[open] summary::before {content:"－"}
+.care details[open] > summary::before {content:"－"}
 .care .ref {font-size:15px;border-bottom:1px solid var(--line);padding-block:7px;overflow-wrap:anywhere}
 .care .ref a {color:#0A58A8}
 .care .bar {position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid var(--navy);z-index:6;padding-bottom:env(safe-area-inset-bottom,0)}
@@ -202,3 +202,9 @@ body.c-lock { overflow: hidden; } .care .bar { z-index: 30; } .care .no { color:
 .care .st5 { margin: 12px 0 6px; font-weight: 700; } .care .st5 small { font-weight: 500; color: var(--mut); } .care .hr + .big, .care .hand + .big { margin-top: 14px; } .care .bs + .hint, .care .bs + .nxt { margin-top: 8px; } .care .sg { margin-top: 10px; } .care .nxt + .bs { margin-top: 8px; }
 @media (min-width: 901px) { .care .cols.f .stage { position: static; } }
 .care .cols.f .sec, .care .cols.f .stage { scroll-margin-top: 24px; } .care .fold li.qrow p.st5 { margin-top: 12px; }
+
+/* v5.10.0 題庫、用藥重點卡：快速也有 */
+.care .qs h2 .n, .care .qs summary .n { margin-left: 10px; padding: 1px 8px; border-radius: 4px; background: var(--navy); color: #fff; font-size: 14px; }
+.care .qs .st5 { margin: 6px 0; font-weight: 700; } .care .qs .c-drug { margin-top: 10px; } .care .qs #c-xc, .care .qs #c-xr { margin-top: 6px; }
+.care .qs .c-drug + input { display: block; width: 100%; min-height: 48px; margin-top: 10px; border: 2px solid var(--navy); border-radius: 4px; padding: 0 12px; font-size: 17px; background: #fff; }
+.care .qs summary::before { flex: none; }
