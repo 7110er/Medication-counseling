@@ -607,9 +607,8 @@
 
   function startRecord(pre) {
     pre = pre || {};
-    // v5.8：記錄只留一個入口。更正舊紀錄、非用藥問題仍用舊表單，其餘一律進新版記錄頁
-    if (careOn() && !pre.fix && !pre.__old && pre.pack !== 'OTHER') { careGo(carePre(pre)); return; }
-    if (careOn() && !pre.__old && !pre.__ok) toast(pre.fix ? '更正舊紀錄用原本的表單。' : '非用藥問題用原本的表單。');
+    // v5.9：記錄只留一個入口，更正舊紀錄、非用藥問題也在新版記錄頁
+    if (careOn() && !pre.__old) { careGo(carePre(pre)); return; }
     if (draftNode && S.dirty && !pre.__ok) { ask('目前有未送出的紀錄，是否放棄並開始新的紀錄？', '放棄並開始新的').then(function (yes) { if (yes) startRecord(Object.assign({}, pre || {}, { __ok: true })); else go('record'); }); return; }
     delete pre.__ok; delete pre.__old;
     draftNode = null; S.dirty = false;
@@ -3248,7 +3247,7 @@
   function carePre(p) {
     var o = {}, pk = p.pack || '', has = pk && window.HCP_CARE.has(pk);
     if (p.mrn) o.mrn = p.mrn; if (p.drugs && p.drugs.length) o.drugs = p.drugs.filter(function (c) { return S.drugIdx[c]; });
-    if (p.source) o.src = p.source;
+    if (p.source) o.src = p.source; if (p.fix) o.fix = p.fix; if (pk === 'OTHER') o.other = 1;
     if (has) o.pack = pk; else if (pk && pk !== 'OTHER') o.topic = packName(pk); // 特殊製劑、檢驗值等主題：先帶到題庫找核定過的回答
     return o;
   }
@@ -3376,7 +3375,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.8.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.9.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4752,6 +4751,13 @@
   window.HCP = { S: S, esc: esc, api: api, toast: toast, ask: ask, modal: modal, go: go, drug: drug, searchDrugs: searchDrugs, MRN_RE: MRN_RE, today: today, ymdAdd: ymdAdd, packName: packName, packLive: packLive, obCare: obCare, lastSource: lastSource, currentView: currentView,
     old: function (mode, o) { S.v46mode = mode; S.prefill46 = mode; startRecord(Object.assign({ entry: '面向' }, o || {}, { __old: true })); },
     oldDraft: function () { return !!(draftNode && S.dirty); }, openDraft: function () { go('record'); }, dropDraft: function () { draftNode = null; S.dirty = false; route(); },
+    showCard: showCard, loadCard: loadCard, card: function (c) { return S.cards[c]; }, NEED: NEED, needOf: needOf, loadQuestions: loadQuestions, showAttachment: showAttachment,
+    qCheck: function (q) { var v = (S.boot || {}).v33 || {}; return (q.htags || []).filter(function (t) { return (v.check || {})[t]; }).map(function (t) { return [(v.htags || {})[t] || t, v.check[t]]; }); },
+    /** 常見錯誤用法：[哪個病或哪顆藥, 錯在哪, 修正說法, 還沒審定] */
+    misuse: function (pk, drugs) { return Promise.all((drugs || []).slice(0, 6).map(function (c) { return loadCard(c).catch(function () { return null; }); })).then(function (cards) {
+      var L = [], add = function (n, l, d) { var p = String(l).split('｜'); if (p[0]) L.push([n, p[0], p[1] || '', !!d]); }, pm = (S.boot.packMisuse || {})[pk]; if (pm) pm.lines.slice(0, 5).forEach(function (l) { add(packName(pk), l, pm.draft); });
+      cards.forEach(function (c) { if (!c) return; var m = c.fields && c.fields.misuse; if (m) m.text.split('\n').filter(String).slice(0, 3).forEach(function (l) { add(c.brand, l, m.draft); }); if (c.deviceDetail) (c.deviceDetail.misuse || []).slice(0, 3).forEach(function (l) { add(c.brand, l, c.deviceDetail.draft); }); }); return L; }); },
+    devVerdict: function (c, r) { var d = drug(c), dv = d && (S.boot.devices || {})[d.device]; return dv ? calcVerdict(dv, { results: r, ctx: [] }, c) : 'NA'; }, devErrors: function (c) { var d = drug(c), dv = d && (S.boot.devices || {})[d.device]; return dv && dv.errors || []; },
     /** 病人自己操作的裝置：適用的步驟（和後端同一套規則）；沒有裝置、未上線或由醫事人員操作就回空的 */
     devSteps: function (c) { var d = drug(c), dv = d && d.device && (S.boot.devices || {})[d.device]; if (!dv || !dv.checklist || devAttr(c).self === 'N') return []; return applicable(dv, c, []).map(function (k) { return { id: k.id, text: k.text, critical: !!k.critical }; }); } }; // v5.7 給 care.js 用
   start();
