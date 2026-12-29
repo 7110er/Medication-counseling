@@ -314,13 +314,13 @@
   }
   function vals(root, name) { return $$('input[name="' + name + '"]:checked', root).map(function (x) { return x.value; }); }
   function radio(root, n) { var x = $('input[name="' + n + '"]:checked', root); return x ? x.value : ''; }
-  function modal(html) {
+  function modal(html, onclose) {
     var wrap = document.createElement('div');
     wrap.className = 'modal';
     wrap.setAttribute('role', 'dialog');
     wrap.innerHTML = '<div class="box"><div class="mbody">' + html + '</div><div class="actions-bar no-print"><button type="button" class="btn ghost" data-close>關閉</button></div></div>';
     document.body.appendChild(wrap);
-    var close = function () { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    var close = function () { wrap.remove(); document.removeEventListener('keydown', onKey); if (onclose) { var f = onclose; onclose = null; f(); } };
     var onKey = function (e) { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     wrap.addEventListener('click', function (e) { if (e.target === wrap || e.target.hasAttribute('data-close')) close(); });
@@ -432,14 +432,22 @@
   }
   var FIELD_LABEL = [['purpose', '作用'], ['how', '怎麼用'], ['missed', '忘記用'], ['ae', '常見副作用'], ['monitor', '需要監測'],
     ['seek', '何時停藥或就醫'], ['interact', '併用注意'], ['store', '保存'], ['redflags', '紅旗警訊'], ['misuse', '常見不當用藥行為與修正']];
-  function cardHtml(c) {
+  /* v5.11：重點卡逐項勾「講了」。pk＝{on:{項目:1}, last:{項目:日期}, say, sayLast}；沒有 pk 就是原本的卡片 */
+  var RX_ITEM = [['purpose', '作用'], ['how', '怎麼用'], ['missed', '忘記用'], ['ae', '常見副作用'], ['monitor', '需要監測'], ['seek', '何時停藥或就醫'], ['interact', '併用注意'], ['store', '保存'], ['redflags', '紅旗警訊'], ['misuse', '常見不當用法'], ['device', '操作步驟']];
+  function rxDay(d) { return d ? '<small>' + (d === 'NOW' ? '今天存過了' : '上次 ' + esc(d.slice(5).replace('-', '/'))) + '</small>' : ''; }
+  function rxItems(c) {
+    var F = c.fields || {}, must = { purpose: 1, ae: 1, monitor: 1, seek: 1, interact: 1 }; if (!c.byStaff) must.how = must.missed = must.store = 1;
+    return RX_ITEM.filter(function (z) { return must[z[0]] || F[z[0]] || (z[0] === 'device' && c.deviceDetail); });
+  }
+  function rxBtn(k, t, pk, cls) { return '<button type="button" class="' + cls + (pk.on[k] ? ' on' : '') + '" data-rx="' + k + '" aria-pressed="' + !!pk.on[k] + '"><i aria-hidden="true"></i><span>' + esc(t) + rxDay(pk.last[k]) + '</span></button>'; }
+  function cardHtml(c, pk) {
     var fields = FIELD_LABEL.filter(function (f) { return c.fields[f[0]]; }).map(function (f) {
       var x = c.fields[f[0]];
-      return '<div class="cf"><div class="cfh">' + esc(f[1]) + (x.general ? ' <span class="tag v49gen" title="來源：' + esc(x.layer) + '">類別通則，尚未逐藥核對</span>' : ' <span class="note">（' + esc(x.layer) + '）</span>') +
+      return '<div class="cf"><div class="cfh">' + (pk ? rxBtn(f[0], f[1], pk, 'rxh') : esc(f[1])) + (x.general ? ' <span class="tag v49gen" title="來源：' + esc(x.layer) + '">類別通則，尚未逐藥核對</span>' : ' <span class="note">（' + esc(x.layer) + '）</span>') +
         (x.draft ? ' <span class="tag">尚未審定，僅供參考</span>' : '') + '</div><div class="pre">' + esc(x.text) + '</div></div>';
     }).join('');
     var dv = c.deviceDetail;
-    var dvHtml = dv ? '<div class="cf"><div class="cfh">' + esc(dv.name) + ' 標準步驟' + (dv.draft ? ' <span class="tag">尚未審定，僅供參考</span>' : '') + '</div><ol>' +
+    var dvHtml = dv ? '<div class="cf"><div class="cfh">' + (pk ? rxBtn('device', dv.name + ' 標準步驟', pk, 'rxh') : esc(dv.name) + ' 標準步驟') + (dv.draft ? ' <span class="tag">尚未審定，僅供參考</span>' : '') + '</div><ol>' +
       dv.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
       (c.diff && c.diff !== '無' ? '<div class="msg info">此品項與標準步驟差異：' + esc(c.diff) + '</div>' : '') + '</div>' : '';
     var packs = (c.packs || []).map(function (m) {
@@ -458,14 +466,16 @@
     var staffBox = (staff || conds || c.dataIssue || draftHtml) ? '<details class="staffbox" open><summary>人員核對要點（不給病人）</summary>' +
       (c.dataIssue ? '<div class="msg warn">藥品手冊資料疑義：' + esc(c.dataIssue) + '</div>' : '') + draftHtml + staff +
       (conds ? '<div class="cfh">面向對照條件</div><ul class="hint">' + conds + '</ul>' : '') + '</details>' : '';
-    var tb = c.teachback ? '<div class="msg info">回教問句：' + esc(c.teachback) + '</div>' : '';
+    var tb = c.teachback && !pk ? '<div class="msg info">回教問句：' + esc(c.teachback) + '</div>' : '';
+    var pick = pk ? '<div class="rxp"><p><b>今天講了哪些？</b>講過的點一下，點幾項都可以。</p><div class="rxl">' + rxItems(c).map(function (z) { return rxBtn(z[0], z[0] === 'device' ? dv.name + '步驟' : z[1], pk, 'rxc'); }).join('') + '</div></div>' : '';
+    var say = pk ? '<div class="rxp rxs"><p><b>請他用自己的話說一次</b>選填' + (pk.sayLast ? '，上次 ' + esc(pk.sayLast) : '') + '</p>' + (c.teachback ? '<p class="q">' + esc(c.teachback) + '</p>' : '') + '<div class="rxl">' + [['Y', '第一次就對'], ['P', '提醒後對'], ['N', '還不會']].map(function (z) { return '<button type="button" class="rxc' + (pk.say === z[0] ? ' on' : '') + '" data-rxs="' + z[0] + '" aria-pressed="' + (pk.say === z[0]) + '"><i aria-hidden="true"></i><span>' + z[1] + '</span></button>'; }).join('') + '</div></div>' : '';
     return '<h2>' + esc(c.brand) + ' <span class="note">' + esc(c.code) + '</span></h2><div class="note">' + esc(c.ing) + '｜' + esc(c.atc) + '</div>' +
       (packs ? '<div class="packs">' + packs + '</div>' : '') +
       (!c.active ? '<div class="msg err">此品項已於藥品手冊停用</div>' : '') +
-      (c.byStaff ? '<div class="msg info">本品由醫護人員給藥：不顯示自行使用的用法、漏服、保存說明；請說明給藥後注意事項。</div>' : '') + staffBox + tb +
+      (c.byStaff ? '<div class="msg info">本品由醫護人員給藥：不顯示自行使用的用法、漏服、保存說明；請說明給藥後注意事項。</div>' : '') + pick + staffBox + tb +
       (fields || dvHtml ? dvHtml + fields : '<div class="msg info">' + (c.injNameOnly ? '本品項內容尚未核對，請依藥師說明。' : '此品項尚無已審定內容。請依仿單與醫囑說明，並可於控制台補寫。') + '</div>') +
       (c.filtered ? '<p class="note">已隱藏 ' + c.filtered + ' 句與本品途徑不符或屬審稿註記之類別文字（內容稽核分頁可查）。</p>' : '') +
-      '<p class="note">內容依藥品類別（ATC）沿用；尚未審定的內容僅供人員參考，不會出現在病人版摘要。本平台不做交互作用檢查。</p>';
+      say + '<p class="note">內容依藥品類別（ATC）沿用；尚未審定的內容僅供人員參考，不會出現在病人版摘要。本平台不做交互作用檢查。</p>';
   }
   function showCard(code) {
     var m = modal('<div class="empty">載入用藥重點…</div>');
@@ -3375,7 +3385,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.10.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.11.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
@@ -4751,7 +4761,7 @@
   window.HCP = { S: S, esc: esc, api: api, toast: toast, ask: ask, modal: modal, go: go, drug: drug, searchDrugs: searchDrugs, MRN_RE: MRN_RE, today: today, ymdAdd: ymdAdd, packName: packName, packLive: packLive, obCare: obCare, lastSource: lastSource, currentView: currentView,
     old: function (mode, o) { S.v46mode = mode; S.prefill46 = mode; startRecord(Object.assign({ entry: '面向' }, o || {}, { __old: true })); },
     oldDraft: function () { return !!(draftNode && S.dirty); }, openDraft: function () { go('record'); }, dropDraft: function () { draftNode = null; S.dirty = false; route(); },
-    showCard: showCard, loadCard: loadCard, card: function (c) { return S.cards[c]; }, NEED: NEED, needOf: needOf, loadQuestions: loadQuestions, showAttachment: showAttachment,
+    showCard: showCard, cardHtml: cardHtml, rxItem: RX_ITEM, loadCard: loadCard, card: function (c) { return S.cards[c]; }, NEED: NEED, needOf: needOf, loadQuestions: loadQuestions, showAttachment: showAttachment,
     qCheck: function (q) { var v = (S.boot || {}).v33 || {}; return (q.htags || []).filter(function (t) { return (v.check || {})[t]; }).map(function (t) { return [(v.htags || {})[t] || t, v.check[t]]; }); },
     /** 常見錯誤用法：[哪個病或哪顆藥, 錯在哪, 修正說法, 還沒審定] */
     misuse: function (pk, drugs) { return Promise.all((drugs || []).slice(0, 6).map(function (c) { return loadCard(c).catch(function () { return null; }); })).then(function (cards) {
