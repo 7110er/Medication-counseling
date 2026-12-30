@@ -464,7 +464,7 @@
   var S1_SRC = /仿單|Lexi|Micromedex|UpToDate|DynaMed|ClinicalKey|MedlinePlus|整理|ISMP|Beers|STOPP|LactMed|指引|共識|食藥署|疾管署|CDC|FDA|沿用|AASM|KDIGO|ADA|GINA|GOLD/i;
   function s1Line(l) {
     var li = /^\s*(•|・|-|\d+[.、)])\s*/.test(l), hd = !li && /^[^。；]{1,22}[：:]\s*(【[^】]*】)?\s*$/.test(l), n = 0;
-    var h = esc(l).replace(/【([^】]*)】/g, function (m, t, at) { return at === 0 && !S1_SRC.test(t) ? '<b>' + t + '</b>　' : S1_SRC.test(t) ? '<i class="s1s">' + t + '</i>' : m; });
+    var h = esc(l).replace(/^((?:剝半|磨粉|開膠囊|管灌)(?:[、／/](?:剝半|磨粉|開膠囊|管灌))*)[：:]\s*/, '<b>$1</b>　').replace(/【([^】]*)】/g, function (m, t, at) { return at === 0 && !S1_SRC.test(t) ? '<b>' + t + '</b>　' : S1_SRC.test(t) ? '<i class="s1s">' + t + '</i>' : m; });
     return '<p' + (li ? ' class="li"' : hd ? ' class="hd"' : '') + '>' + h + '</p>';
   }
   function s1Txt(t) {
@@ -472,18 +472,17 @@
     if (L.length - k < 2) k = L.length; var a = L.slice(0, k).map(s1Line).join(''), b = L.slice(k);
     return '<div class="s1t">' + a + (b.length ? '<details class="s1m"><summary>看全部，還有 ' + b.length + ' 行</summary>' + b.map(s1Line).join('') + '</details>' : '') + '</div>';
   }
-  function s1Card(c, pk, o) {
+  function s1Card(c, pk) {
     var s = c.s1, F = s.f, st = s.st || {}, old = function (k) { var x = (c.fields || {})[k]; return x ? '<div class="s1o"><span class="tag">平台原有內容</span><div class="pre">' + esc(x.text) + '</div></div>' : ''; };
-    var blank = '<p class="note">工作表1 這一欄還沒寫。</p>', sec = function (t, x) { return '<div class="cfh">' + t + '</div>' + (x ? s1Txt(x) : blank); };
+    var blank = '<p class="note">工作表1 這一欄還沒寫。</p>', stop = '<p class="note">手冊團隊暫停顯示這一欄，請查台灣仿單或問藥劑科。</p>', sec = function (t, k) { return (t ? '<div class="cfh">' + t + '</div>' : '') + (st[k] ? s1Txt(st[k]) : (s.sh || []).indexOf(k) >= 0 ? stop : blank); };
     var rows = RX_ITEM.filter(function (z) { return z[0] !== 'device'; }).map(function (z) {
-      var x = F[z[0]], h = '<div class="cf"><div class="cfh">' + (pk ? rxBtn(z[0], z[1], pk, 'rxh') : esc(z[1])) + (x ? ' <span class="note">工作表1：' + esc(x.s) + '</span>' : '') + '</div>';
-      return h + (x && x.h ? '<p class="note">手冊團隊暫停顯示這一欄，請查台灣仿單或問藥劑科。</p>' : x ? s1Txt(x.t) + (x.m ? '<details class="s1m"><summary>完整副作用（人員看）</summary>' + s1Txt(x.m).replace('class="s1t"', 'class="s1t in"') + '</details>' : '') : blank + old(z[0])) + '</div>';
+      var x = F[z[0]], h = '<div class="cf"><div class="cfh">' + (pk ? rxBtn(z[0], z[1], pk, 'rxh') : esc(z[1])) + '</div>';
+      return h + (x && x.h ? '<p class="note">手冊團隊暫停顯示這一欄，請查台灣仿單或問藥劑科。</p>' : x ? s1Txt(x.t) + (x.m ? '<details class="s1m"><summary>完整副作用（人員看）</summary>' + s1Txt(x.m).replace('class="s1t"', 'class="s1t in"') + '</details>' : '') : (z[0] === 'misuse' ? '<p class="note">工作表1 沒有寫這個藥的不當用法。</p>' : blank) + old(z[0])) + '</div>';
     }).join('');
     var top = '<p class="s1n"><b>工作表1</b>　' + esc(s.name) + '<small>' + esc(s.at) + ' 讀取' + (s.codes && s.codes !== c.code ? '，代碼 ' + esc(s.codes) : '') + '</small></p>' +
       (s.kept ? '<div class="msg warn">工作表1 這個品項目前是空白，先顯示 ' + esc(s.kept) + ' 的內容。</div>' : '') + (s.warn ? '<div class="msg warn">' + esc(s.warn) + '</div>' : '') + (s.late ? '<div class="msg warn">工作表1 沒有讀到新內容（' + esc(s.late) + '），以下是上一次的。</div>' : '');
     var staff = '<details class="staffbox" open><summary>人員核對要點（不給病人）</summary>' + (c.dataIssue ? '<div class="msg warn">藥品手冊資料疑義：' + esc(c.dataIssue) + '</div>' : '') +
-      '<h3>給藥與調配</h3>' + sec('醫護用藥須知', st.nurse) + sec('儲存條件', st.store) + '<h3>醫療提示（監測與注意事項）</h3>' + (st.note ? s1Txt(st.note) : blank) +
-      (o.conds ? '<div class="cfh">面向對照條件</div><ul class="hint">' + o.conds + '</ul>' : '') + (o.staff ? '<details class="upper"><summary>平台原有要點</summary>' + o.staff + '</details>' : '') + '</details>';
+      '<h3>給藥與調配</h3>' + sec('醫護用藥須知', 'nurse') + sec('儲存條件', 'store') + (st.tube || c.device !== 'INJ' ? sec('磨粉、剝半、管灌', 'tube') : '') + '<h3>醫療提示（監測與注意事項）</h3>' + sec('', 'note') + '</details>';
     return { top: top, staff: staff, rows: rows };
   }
   function cardHtml(c, pk) {
@@ -500,6 +499,7 @@
       return '<span class="tag' + (m.role === '應避免' ? ' bad' : '') + '"' + (m.condition ? ' title="' + esc(m.condition) + '"' : '') + '>' + esc(m.name) + '・' + esc(m.role) + (m.confirmed ? '' : '（未確認）') + '</span>';
     }).join(' ');
     var conds = (c.packs || []).filter(function (m) { return m.condition; }).map(function (m) { return '<li><b>' + esc(m.name) + '</b>：' + esc(m.condition) + '</li>'; }).join('');
+    var avoid = (c.packs || []).filter(function (m) { return m.role === '應避免' && m.condition; }).map(function (m) { return '<p class="note">' + esc(m.name) + '應避免：' + esc(m.condition) + '</p>'; }).join('');
     // v2.5.1（裁決 S7）：上層類別（處置代碼類別、ATC7、ATC4、劑型）預設全部展開，另標示「非本品專屬」
     var own = { '品項': 1, '繼承品項': 1, '裝置類型': 1 };
     var staffOne = function (x) { return '<div class="cfh">' + esc(x.layer) + (x.draft ? ' <span class="tag">尚未審定</span>' : '') + '</div><div class="pre">' + esc(x.text) + '</div>'; };
@@ -512,15 +512,17 @@
     var staffBox = (staff || conds || c.dataIssue || draftHtml) ? '<details class="staffbox" open><summary>人員核對要點（不給病人）</summary>' +
       (c.dataIssue ? '<div class="msg warn">藥品手冊資料疑義：' + esc(c.dataIssue) + '</div>' : '') + draftHtml + staff +
       (conds ? '<div class="cfh">面向對照條件</div><ul class="hint">' + conds + '</ul>' : '') + '</details>' : '';
-    var s1 = c.s1 && !c.s1.err && !c.s1.none ? s1Card(c, pk, { conds: conds, staff: draftHtml + staff }) : null, s1no = c.s1 && !s1 ? '<div class="msg info">' + (c.s1.err ? esc(c.s1.err) + '，' : '工作表1 還沒有這個品項的內容，') + '以下是平台原有內容。</div>' : '';
+    var s1 = c.s1 && !c.s1.err && !c.s1.none ? s1Card(c, pk) : null, s1no = c.s1 && !s1 ? '<div class="msg info">' + (c.s1.err ? esc(c.s1.err) + '，' : '工作表1 還沒有這個品項的內容，') + (fields ? '以下「作用、怎麼用」等是平台原有內容，僅供參考。' : '平台也沒有，請查台灣仿單或問藥劑科。') + '</div>' : '';
+    /* v5.13：工作表1 沒有的品項也不再放平台原有要點，改成明講要去哪裡查 */
+    if (s1no) staffBox = '<details class="staffbox" open><summary>人員核對要點（不給病人）</summary>' + (c.dataIssue ? '<div class="msg warn">藥品手冊資料疑義：' + esc(c.dataIssue) + '</div>' : '') + '<p>工作表1 ' + (c.s1.err ? '暫時讀不到' : '還沒有這個品項') + '。給藥、調配、磨粉、剝半、管灌與監測，請查台灣仿單或問藥劑科。</p></details>';
     var tb = c.teachback && !pk ? '<div class="msg info">回教問句：' + esc(c.teachback) + '</div>' : '';
     var pick = pk ? '<div class="rxp"><p><b>今天講了哪些？</b>講過的點一下，點幾項都可以。</p><div class="rxl">' + rxItems(c).map(function (z) { return rxBtn(z[0], z[0] === 'device' ? dv.name + '步驟' : z[1], pk, 'rxc'); }).join('') + '</div></div>' : '';
     var say = pk ? '<div class="rxp rxs"><p><b>請他用自己的話說一次</b>選填' + (pk.sayLast ? '，上次 ' + esc(pk.sayLast) : '') + '</p>' + (c.teachback ? '<p class="q">' + esc(c.teachback) + '</p>' : '') + '<div class="rxl">' + [['Y', '第一次就對'], ['P', '提醒後對'], ['N', '還不會']].map(function (z) { return '<button type="button" class="rxc' + (pk.say === z[0] ? ' on' : '') + '" data-rxs="' + z[0] + '" aria-pressed="' + (pk.say === z[0]) + '"><i aria-hidden="true"></i><span>' + z[1] + '</span></button>'; }).join('') + '</div></div>' : '';
     return '<h2>' + esc(c.brand) + ' <span class="note">' + esc(c.code) + '</span></h2><div class="note">' + esc(c.ing) + '｜' + esc(c.atc) + '</div>' +
-      (packs ? '<div class="packs">' + packs + '</div>' : '') +
+      (packs ? '<div class="packs">' + packs + (s1 || s1no ? avoid : '') + '</div>' : '') +
       (!c.active ? '<div class="msg err">此品項已於藥品手冊停用</div>' : '') +
       (c.byStaff ? '<div class="msg info">本品由醫護人員給藥' + (s1 ? '，請說明給藥後注意事項。' : '：不顯示自行使用的用法、漏服、保存說明；請說明給藥後注意事項。') + '</div>' : '') + (s1 ? s1.top : s1no) + pick + (s1 ? s1.staff : staffBox) + tb +
-      (s1 ? dvHtml + s1.rows : fields || dvHtml ? dvHtml + fields : '<div class="msg info">' + (c.injNameOnly ? '本品項內容尚未核對，請依藥師說明。' : '此品項尚無已審定內容。請依仿單與醫囑說明，並可於控制台補寫。') + '</div>') +
+      (s1 ? dvHtml + s1.rows : fields || dvHtml ? dvHtml + fields : s1no ? '' : '<div class="msg info">' + (c.injNameOnly ? '本品項內容尚未核對，請依藥師說明。' : '此品項尚無已審定內容。請依仿單與醫囑說明，並可於控制台補寫。') + '</div>') +
       (c.filtered && !s1 ? '<p class="note">已隱藏 ' + c.filtered + ' 句與本品途徑不符或屬審稿註記之類別文字（內容稽核分頁可查）。</p>' : '') +
       say + (s1 ? '<p class="note">內容由工作表1 自動帶入，文字照原樣顯示，不代表已簽核；只給人員看，不會印給病人。本平台不做交互作用檢查。</p>' : '<p class="note">內容依藥品類別（ATC）沿用；尚未審定的內容僅供人員參考，不會出現在病人版摘要。本平台不做交互作用檢查。</p>');
   }
@@ -3432,7 +3434,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.12.1'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.13.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
