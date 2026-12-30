@@ -230,3 +230,7 @@ body.c-lock { overflow: hidden; } .care .bar { z-index: 30; } .care .no { color:
 
 /* v5.12.1 新版提示 */
 .verbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:90;max-width:92vw;padding:10px 16px;border-radius:6px;background:#12263a;color:#fff;font-size:16px;line-height:1.5}
+
+/* v5.14.0 人員核對要點一段一列；藥名旁標籤 */
+.s1r { border-top: 1px solid #E3D3B4; } .s1r > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; color: #12283A !important; list-style: none; } .s1r > summary::-webkit-details-marker { display: none; } .s1r > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 6px 4px auto; border: solid #55636F; border-width: 0 2px 2px 0; transform: rotate(45deg); } .s1r[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; } .s1r > summary small { font-size: 13px; font-weight: 400; color: #55636F; } .s1r > summary:focus-visible { outline: 3px solid #B45309; outline-offset: -2px; } .s1r[open] { padding-bottom: 8px; }
+.s1g { display: inline-block; vertical-align: middle; margin-left: 4px; padding: 2px 8px; border-radius: 4px; background: #DCEBF7; color: #123F63; font-size: 14px; font-weight: 700; line-height: 1.5; } .s1g.f { background: #FBE3C5; color: #6B3A00; }
