@@ -427,6 +427,7 @@
 
   /* ---------- 藥品卡 ---------- */
   function loadCard(code) {
+    verTick();
     var h = S.cards[code]; if (h && (!h.s1 || Date.now() - h._at < 600000)) return Promise.resolve(h);
     return api('drug', { code: code }).then(function (c) { c._at = Date.now(); S.cards[code] = c; if (c.s1 && Date.now() - (c.s1.chk || 0) > 600000) s1Tick(); return c; });
   }
@@ -435,6 +436,22 @@
     if (S.s1At && Date.now() - S.s1At < 600000) return; S.s1At = Date.now();
     api('s1.sync', {}).then(function (r) { if (!r || !r.sha) return; Object.keys(S.cards).forEach(function (k) { var c = S.cards[k]; if (!c.s1) return; if (c.s1.sha === r.sha) c.s1.chk = r.chk; else delete S.cards[k]; }); if (S.s1w) S.s1w(); }).catch(function () { /* 沿用手上的內容 */ });
   }
+  /* v5.12.1：網站換新版時自己換，不必請同仁重新整理。每 5 分鐘、切回分頁、開重點卡時各看一次；手上有沒存的內容就先等，存好才換 */
+  function verBusy() {
+    var e = document.activeElement; return !!(S.dirty || (S.outbox && S.outbox.length) || (careOn() && window.HCP_CARE.busy()) || document.querySelector('.modal,.ask') || (S.boot && !S.token) || (e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && e.value));
+  }
+  function verTick() {
+    if (S.newVer) return verSwap(); if (document.hidden || (S.verAt && Date.now() - S.verAt < 300000)) return; S.verAt = Date.now();
+    fetch('index.html?_=' + S.verAt, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = /app\.js\?v=([\d.]+)/.exec(t); if (m && m[1] !== FRONT_VER) { S.newVer = m[1]; verSwap(); } }).catch(function () { /* 沒連上就下次再看 */ });
+  }
+  function verSwap() {
+    var tried = ''; try { tried = sessionStorage.getItem('hcp_ver') || ''; } catch (e) { tried = S.newVer; }
+    if (tried !== S.newVer && !verBusy()) { try { sessionStorage.setItem('hcp_ver', S.newVer); } catch (e) { return; } return verReload(); }
+    var b = $('#verbar'); if (!b) { b = document.createElement('div'); b.id = 'verbar'; b.className = 'verbar no-print'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+    b.textContent = tried === S.newVer ? '平台有新版，請按 Ctrl＋F5 換新。' : '平台有新版，這一筆存好後會自動換新。';
+  }
+  function verReload() { (window.__verReload || function () { location.reload(); })(); }
+  setInterval(verTick, 20000); document.addEventListener('visibilitychange', verTick);
   function s1Watch(code, was, paint) { S.s1w = function () { if (S.cards[code]) return; loadCard(code).then(function (c) { var g = function (x) { return JSON.stringify(x && x.s1 && [x.s1.f, x.s1.st, x.s1.name]); }; if (g(c) !== g(was)) { was = c; paint(c, true); } }).catch(function () { /* 沿用 */ }); }; }
   var FIELD_LABEL = [['purpose', '作用'], ['how', '怎麼用'], ['missed', '忘記用'], ['ae', '常見副作用'], ['monitor', '需要監測'],
     ['seek', '何時停藥或就醫'], ['interact', '併用注意'], ['store', '保存'], ['redflags', '紅旗警訊'], ['misuse', '常見不當用藥行為與修正']];
@@ -3415,7 +3432,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.12.0'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.12.1'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;

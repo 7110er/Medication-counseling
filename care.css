@@ -227,3 +227,6 @@ body.c-lock { overflow: hidden; } .care .bar { z-index: 30; } .care .no { color:
 .s1t { color: #12283A; line-height: 1.65; overflow-wrap: anywhere; } .s1t p { margin: 0 0 4px; } .s1t p.li { padding-left: 1.1em; text-indent: -1.1em; } .s1t p.hd { font-weight: 700; margin-top: 8px; } .s1t .s1s { font-style: normal; font-size: 12px; color: #55636F; padding-left: 4px; }
 .s1m { margin: 4px 0; } .s1m > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #1F5E8C; font-weight: 700; text-decoration: underline; } .s1m > summary:focus-visible { outline: 3px solid #B45309; outline-offset: 2px; }
 .s1o { margin: 4px 0; padding: 6px 10px; border-left: 3px solid #A9B5C0; } .staffbox h3 { margin: 12px 0 4px; font-size: 16px; color: #12283A; }
+
+/* v5.12.1 新版提示 */
+.verbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:90;max-width:92vw;padding:10px 16px;border-radius:6px;background:#12263a;color:#fff;font-size:16px;line-height:1.5}
