@@ -1,4 +1,4 @@
-/* 疾病全人照護平台 v5.14.0 新版記錄頁 — 由 tools/build_care.sh 合併產生，請勿直接修改 */
+/* 疾病全人照護平台 v5.15.0 新版記錄頁 — 由 tools/build_care.sh 合併產生，請勿直接修改 */
 (function(){'use strict';
 /* 教具共用的小零件：全部是純函式，不碰畫面，可以用 node 測 */
 const X=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
