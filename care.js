@@ -1,4 +1,4 @@
-/* 疾病全人照護平台 v5.11.0 新版記錄頁 — 由 tools/build_care.sh 合併產生，請勿直接修改 */
+/* 疾病全人照護平台 v5.12.0 新版記錄頁 — 由 tools/build_care.sh 合併產生，請勿直接修改 */
 (function(){'use strict';
 /* 教具共用的小零件：全部是純函式，不碰畫面，可以用 node 測 */
 const X=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -559,7 +559,7 @@ const rxWas=c=>{const l=rxL(c),k=Object.keys(l);if(!k.length)return'';if(k.some(
 function rxCard(c){if(!U.t0)U.t0=Date.now();const w=U,m=H().modal('<p class="hint">讀取中</p>',()=>{if(U===w&&!w.rxm)draw(`[data-card="${CSS.escape(c)}"]`)}),bar=m.box.querySelector('.actions-bar');w.rxm=0;m.box.classList.add('rxbox');
  const R=()=>U.rx[c]=U.rx[c]||{t:[],say:''},foot=e=>{const n=rxC(),o=U.drugs.filter(z=>z!==c&&!rxN(z)&&!(U.rxd[z]||[]).length)[0];bar.innerHTML=`<p>${e?`<b class="no">${e}</b>`:n.length?`已勾：${n.map(z=>X(brn(z))+' '+rxN(z)+' 項').join('，')}`:'講過的點一下，再按已完成指導'}</p><button type="button" class="btn ghost" data-close>關閉</button>${o&&rxN(c)?`<button type="button" class="btn ghost" data-rxn="${X(o)}">下一顆 ${X(cl(brn(o),8))}</button>`:''}<button type="button" class="btn rxgo" data-rxk>已完成指導</button>`};
  const paint=k=>{m.body.innerHTML=H().cardHtml(k,{on:Object.fromEntries(R().t.map(z=>[z,1])),last:rxL(c),say:R().say,sayLast:(z=>z?({Y:'第一次就對',P:'提醒後對',N:'還不會'}[z.v]):'')((((U.open||{}).rx||{})[c]||{}).say)})};
- foot();H().loadCard(c).then(paint,()=>paint({code:c,brand:brn(c),ing:(H().drug(c)||{}).ing||'',atc:'',active:true,fields:{},packs:[],staff:[]}));
+ foot();H().loadCard(c).then(k=>{paint(k);H().s1Watch(c,k,n=>{if(U!==w||!m.box.isConnected||w.rxm)return;const y=m.body.scrollTop;paint(n);m.body.scrollTop=y;H().toast('工作表1 剛更新，已換成最新內容')})},()=>paint({code:c,brand:brn(c),ing:(H().drug(c)||{}).ing||'',atc:'',active:true,fields:{},packs:[],staff:[]}));
  m.box.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||U!==w)return;const d=b.dataset;if(d.rx){U.ph++;const r=R();r.t=r.t.includes(d.rx)?r.t.filter(z=>z!==d.rx):r.t.concat(d.rx);const on=r.t.includes(d.rx);m.box.querySelectorAll(`[data-rx="${d.rx}"]`).forEach(z=>{z.classList.toggle('on',on);z.setAttribute('aria-pressed',on)});return foot()}
   if(d.rxs){U.ph++;const r=R();r.say=r.say===d.rxs?'':d.rxs;m.box.querySelectorAll('[data-rxs]').forEach(z=>{const on=r.say===z.dataset.rxs;z.classList.toggle('on',on);z.setAttribute('aria-pressed',on)});return foot()}
   if(d.rxn){U.ph++;w.rxm=1;m.close();return rxCard(d.rxn)}if(d.rxk!==undefined){U.ph++;if(!rxN(c)&&(R().say||!rxC().length))return foot('至少點一項講過的');w.rxm=1;m.close();w.rxm=0;return rxAsk()}})}
