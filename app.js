@@ -545,6 +545,24 @@
       h.problems.map(function (p) { return '<div><b>' + (p.level === 'bad' ? '無法使用' : '注意') + '</b>　' + esc(p.text) + (p.fix ? '<div class="note">修復：' + esc(p.fix) + '</div>' : '') + '</div>'; }).join('') +
       '<div class="note">' + esc(ok) + '</div>') + '</div>';
   }
+  /* v5.17：工作表1 自動更新的狀況，只有管理者看得到。沒有換新時寫原因，確定是刻意刪減才按改用 */
+  function s1Adm(b, top) {
+    var s = b.health && b.health.s1; if (!s) return ''; var bad = !!(s.hold || s.kept.length || s.late); if (bad !== top) return ''; var K = { up: '換新', hold: '沿用上一版', keep: '單項沿用', ok: '恢復', acc: '管理者改用' };
+    return '<details class="card s1adm"' + (bad ? ' open' : '') + '><summary><b>工作表1 自動更新</b>　' + (s.hold ? '沿用上一版' : s.kept.length ? s.kept.length + ' 列沿用上一版' : s.late ? '太久沒讀' : '正常') + '<span class="note">　最後讀到 ' + esc(s.chk || '還沒有') + '</span></summary>' +
+      '<p>重點卡現在用的是 ' + esc(s.at || '—') + ' 換上的內容。程式每小時讀一次工作表1，只讀不寫，不用 AI。</p>' +
+      (s.hold ? '<div class="msg warn"><b>沒有換新的原因</b>　' + esc(s.hold.m) + '<br>從 ' + esc(String(s.hold.t).slice(0, 16).replace('T', ' ')) + ' 開始，已經試了 ' + s.hold.n + ' 次。工作表1 補回後會自己恢復。</div>' : '') +
+      (s.kept.length ? '<p><b>整列空白、沿用上一版的品項</b></p><ul>' + s.kept.slice(0, 60).map(function (x) { return '<li>' + esc(x[0]) + '　' + esc(x[1]) + '　<span class="note">' + esc(x[2]) + ' 的內容</span></li>'; }).join('') + '</ul>' + (s.kept.length > 60 ? '<p class="note">另有 ' + (s.kept.length - 60) + ' 列沒有列出。</p>' : '') : '') +
+      (s.hold && s.hold.k !== 'read' || s.kept.length ? '<p><button type="button" class="btn ghost" id="s1acc">改用工作表1 現在的內容</button></p><p class="note">只有手冊團隊確定是刻意刪減或清空時才按；按了以後，空白的欄位會顯示「還沒寫」。</p>' : '') +
+      '<p class="note">哪些情形會沿用上一版：讀不到、品項或有字的格少於上次的 ' + esc(s.min) + '%、任一欄少一半以上，整份不換；單一品項整列空白，只有那一項不換。' + (s.mail ? '沒有換新時會寄信給管理者。' : '通知只寫在這裡，沒有寄信；要寄信請在控制台「設定」填「管理者通知Email」。') + '</p>' +
+      (s.his.length ? '<details class="s1m"><summary>最近 ' + s.his.length + ' 次變動</summary><ul>' + s.his.map(function (x) { return '<li>' + esc(x.t) + '　<b>' + esc(K[x.k] || x.k) + '</b>　' + esc(x.m) + '</li>'; }).join('') + '</ul></details>' : '') + '</details>';
+  }
+  function s1AdmBind(view) {
+    var b = $('#s1acc', view); if (!b) return; b.addEventListener('click', function () {
+      var s = S.boot.health.s1; ask('手冊團隊確定工作表1 是刻意刪減或清空嗎？按下後，重點卡會改用工作表1 現在的內容，空白的欄位會顯示「還沒寫」。', '確定改用', '先不要').then(function (y) {
+        if (!y) return; b.disabled = true; api('s1.accept', { sig: s.sig, m: s.hold ? s.hold.m : '' }).then(function (r) { S.boot.health.s1 = r; S.boot.health.problems = S.boot.health.problems.filter(function (p) { return !/^工作表1 /.test(p.text); }); if (!S.boot.health.problems.length) S.boot.health.level = 'ok'; S.cards = {}; toast('已改用工作表1 現在的內容'); route(); }).catch(function (e) { b.disabled = false; toast(e.message || '沒有改成，請再試一次', 'err'); });
+      });
+    });
+  }
   function taskItemHtml(kind, x) {
     var c = x.ctx || {};
     var bits = [];
@@ -560,16 +578,17 @@
     var st = (b.health && b.health.stats) || {};
     // v2.5 U12：首頁依「馬上開始 → 有沒有漏 → 續上次 → 有沒有被計入 → 可不可信」排列；系統正常時狀態只在頁尾
     var hh = b.health || { stats: {} };
-    view.innerHTML = statusBar(b) +
+    view.innerHTML = statusBar(b) + s1Adm(b, true) +
       '<div class="card hero"><label class="f" for="hq">輸入病歷號、藥名、成分、院內藥品代碼或疾病，按 Enter 開始</label>' +
       '<div class="inline"><input type="search" id="hq" autocomplete="off" spellcheck="false" placeholder="例：A1234567、Symbicort、metformin、糖尿病">' +
       (v46() ? '<button type="button" class="btn" id="hquick">快速記錄</button><button type="button" class="btn ghost" id="hfull">完整照護</button>' : '<button type="button" class="btn ghost" id="hfree">不選藥直接記錄</button>') + '</div>' +
       '<div id="hqres"></div><div id="hfreq" class="quick"></div></div>' +
       '<div class="card"><h2>今日要做</h2><div id="htasks" class="sk"><div class="skel"></div><div class="skel"></div></div></div>' +
       '<div class="card"><h2>近 7 日我照護的病人</h2><div id="hrecent" class="sk"><div class="skel"></div><div class="skel"></div></div></div>' +
-      '<div class="card"><h2>本月我的成效</h2><div id="hmonth" class="sk"><div class="skel"></div></div></div>' +
+      '<div class="card"><h2>本月我的成效</h2><div id="hmonth" class="sk"><div class="skel"></div></div></div>' + s1Adm(b, false) +
       '<div class="status note" id="hstatus">' + v46Upd(hh.lastRun) + '（已排除測試病歷號）' + (b.settings.showDrafts ? '｜<span class="tag">人員端顯示尚未審定內容</span>' : '') +
       '｜本平台不做交互作用檢查，個別處方審查請用醫令系統<span class="ver foot-ver">版本 後端 ' + esc(b.settings.version) + '／前端 ' + FRONT_VER + '</span></div>';
+    s1AdmBind(view);
     var q = $('#hq');
     q.focus();
     if ($('#hfree')) $('#hfree').addEventListener('click', function () { startRecord({ entry: '面向' }); });
@@ -3438,7 +3457,7 @@
       row.title = f._taskAuto[code] ? '依本筆已作答項目自動帶入：' + V47_RULES[code][0].join('、') + '（可改）' : '';
     });
   }
-  var FRONT_VER = '5.16.1'; // v4.7 D-17：前端版本（前後端可分版更新）
+  var FRONT_VER = '5.17.0'; // v4.7 D-17：前端版本（前後端可分版更新）
   /* v4.7 D-08（MC46-14）：本次重點下拉最上方列出已選藥品對應之已確認疾病面向；一藥多面向全部置頂，不自動選定 */
   function v47PinPacks(f) {
     var sel = f && f.pack; if (!sel) return;
